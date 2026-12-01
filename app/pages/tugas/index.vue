@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useAssignments } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
@@ -10,11 +10,15 @@ useSeoMeta({ title: 'Tugas & Ujian - Magyasaka' })
 const { data: assignments } = useAssignments()
 
 const filterType = ref('semua')
-const showHistory = ref(false)
+const filterStatus = ref<'upcoming' | 'past' | 'nodate' | 'all'>('upcoming')
+const searchQuery = ref('')
+const page = ref(1)
+const itemsPerPage = 10
+
 // Stored `tipe` values are lowercase (tugas/uts/uas/tubes/praktikum), so the
 // filter compares against lowercase values. Labels are cased for display only.
 const filterOptions = [
-  { label: 'Semua', value: 'semua' },
+  { label: 'Semua tipe', value: 'semua' },
   { label: 'Tugas', value: 'tugas' },
   { label: 'UTS', value: 'uts' },
   { label: 'UAS', value: 'uas' },
@@ -27,22 +31,70 @@ function tipeLabel(tipe: string | null | undefined) {
     ?? (tipe ? tipe.charAt(0).toUpperCase() + tipe.slice(1) : 'Tugas')
 }
 
-// Sama seperti Beranda: yang sudah lewat disembunyikan, tetapi masih bisa
-// dibuka lewat toggle riwayat tanpa menghapus datanya.
-const archivedCount = computed(() =>
-  (assignments.value || []).filter((a) => isPastDue(a)).length
+// Item tanpa tanggal acuan tidak masuk "Akan datang" maupun "Terlewat".
+function matchesStatus(a: any, status: typeof filterStatus.value) {
+  if (status === 'all') return true
+  const hasDate = !!effectiveDate(a)
+  if (status === 'upcoming') return hasDate && !isPastDue(a)
+  if (status === 'past') return hasDate && isPastDue(a)
+  return !hasDate
+}
+
+const statusCounts = computed(() => {
+  const items = (assignments.value || []) as any[]
+  return {
+    upcoming: items.filter(a => matchesStatus(a, 'upcoming')).length,
+    past: items.filter(a => matchesStatus(a, 'past')).length,
+    nodate: items.filter(a => matchesStatus(a, 'nodate')).length,
+    all: items.length
+  }
+})
+
+const statusOptions = computed(() => [
+  { label: `Akan datang (${statusCounts.value.upcoming})`, value: 'upcoming' },
+  { label: `Terlewat (${statusCounts.value.past})`, value: 'past' },
+  { label: `Tanpa tenggat (${statusCounts.value.nodate})`, value: 'nodate' },
+  { label: `Semua (${statusCounts.value.all})`, value: 'all' }
+])
+
+const hasActiveFilter = computed(() =>
+  !!searchQuery.value.trim()
+  || filterStatus.value !== 'upcoming'
+  || filterType.value !== 'semua'
 )
 
 const filteredAssignments = computed(() => {
-  let items = (assignments.value || []) as any[]
-  if (!showHistory.value) {
-    items = items.filter((a) => !isPastDue(a))
-  }
+  let items = ((assignments.value || []) as any[])
+    .filter(a => matchesStatus(a, filterStatus.value))
   if (filterType.value !== 'semua') {
     items = items.filter((a: any) => a.tipe === filterType.value)
   }
+  const q = searchQuery.value.trim().toLowerCase()
+  if (q) {
+    items = items.filter((a: any) =>
+      [a.judul, a.mata_kuliah, a.deskripsi, a.ruangan_ujian]
+        .some(v => (v || '').toLowerCase().includes(q))
+    )
+  }
   return items
 })
+
+const pagedAssignments = computed(() => {
+  const start = (page.value - 1) * itemsPerPage
+  return filteredAssignments.value.slice(start, start + itemsPerPage)
+})
+
+const hasData = computed(() => (assignments.value || []).length > 0)
+
+watch([searchQuery, filterType, filterStatus], () => {
+  page.value = 1
+})
+
+function resetFilters() {
+  searchQuery.value = ''
+  filterType.value = 'semua'
+  filterStatus.value = 'upcoming'
+}
 
 const upcomingExams = computed(() =>
   (assignments.value || []).filter((a: any) =>
@@ -85,8 +137,8 @@ const tipeColor: Record<string, string> = {
       </div>
     </div>
 
-    <!-- Pengingat Ujian -->
-    <div v-if="upcomingExams.length > 0" class="mb-8">
+    <!-- Pengingat Ujian: disembunyikan saat filter aktif agar tidak menduplikasi daftar -->
+    <div v-if="upcomingExams.length > 0 && !hasActiveFilter" class="mb-8">
       <div class="flex items-center gap-2 mb-4">
           <UIcon name="i-lucide-bell-ring" class="text-error text-xl" />
         <h2 class="text-lg font-semibold">Pengingat Ujian</h2>
@@ -108,38 +160,43 @@ const tipeColor: Record<string, string> = {
                 <UBadge :label="deadlineLabel(exam)" :color="deadlineColor(exam)" variant="subtle" size="xs" />
                 <span class="text-xs text-muted">{{ formatDateTime(effectiveDate(exam)) }}</span>
               </div>
+              <p v-if="exam.ruangan_ujian" class="text-xs text-muted flex items-center gap-1 mt-1">
+                <UIcon name="i-lucide-map-pin" />
+                {{ exam.ruangan_ujian }}
+              </p>
             </div>
           </div>
         </UCard>
       </div>
     </div>
 
-    <!-- Filter -->
-    <div class="flex gap-2 flex-wrap mb-6">
-      <UButton
-        v-for="opt in filterOptions"
-        :key="opt.value"
-        :label="opt.label"
-        :color="filterType === opt.value ? 'primary' : 'neutral'"
-        :variant="filterType === opt.value ? 'solid' : 'ghost'"
-        size="sm"
-        @click="filterType = opt.value"
+    <!-- Search & Filter -->
+    <div class="flex flex-col sm:flex-row gap-3 mb-6">
+      <UInput
+        v-model="searchQuery"
+        placeholder="Cari judul, mata kuliah, atau ruangan..."
+        icon="i-lucide-search"
+        class="flex-1"
+        aria-label="Cari tugas"
       />
-      <UButton
-        :label="showHistory ? 'Sembunyikan riwayat' : `Tampilkan riwayat (${archivedCount})`"
-        :icon="showHistory ? 'i-lucide-eye-off' : 'i-lucide-history'"
-        color="neutral"
-        variant="outline"
-        size="sm"
-        class="ml-auto"
-        @click="showHistory = !showHistory"
+      <USelect
+        v-model="filterStatus"
+        :items="statusOptions"
+        class="sm:w-48"
+        aria-label="Filter status tenggat"
+      />
+      <USelect
+        v-model="filterType"
+        :items="filterOptions"
+        class="sm:w-40"
+        aria-label="Filter tipe"
       />
     </div>
 
     <!-- Daftar Tugas -->
     <div class="space-y-3">
       <UCard
-        v-for="task in filteredAssignments"
+        v-for="task in pagedAssignments"
         :key="task.id"
         class="card-hover transition-all"
       >
@@ -169,7 +226,7 @@ const tipeColor: Record<string, string> = {
                 <p v-else class="whitespace-pre-wrap">{{ block.text }}</p>
               </template>
             </div>
-            <div class="flex items-center gap-2 mt-2">
+            <div class="flex flex-wrap items-center gap-2 mt-2">
               <span
                 class="accent inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
                 :style="{ '--accent': tipeColor[task.tipe || 'tugas'] || '#6366f1' }"
@@ -177,6 +234,10 @@ const tipeColor: Record<string, string> = {
               <span v-if="effectiveDate(task)" class="text-xs text-muted flex items-center gap-1">
                 <UIcon name="i-lucide-clock" />
                 {{ formatDateTime(effectiveDate(task)) }}
+              </span>
+              <span v-if="task.ruangan_ujian" class="text-xs text-muted flex items-center gap-1">
+                <UIcon name="i-lucide-map-pin" />
+                {{ task.ruangan_ujian }}
               </span>
             </div>
           </div>
@@ -194,10 +255,31 @@ const tipeColor: Record<string, string> = {
       </UCard>
     </div>
 
+    <div v-if="filteredAssignments.length > itemsPerPage" class="flex justify-center mt-6">
+      <UPagination
+        v-model:page="page"
+        :total="filteredAssignments.length"
+        :items-per-page="itemsPerPage"
+      />
+    </div>
+
     <div v-if="filteredAssignments.length === 0" class="text-center py-16">
-      <UIcon name="i-lucide-inbox" class="text-5xl text-muted mb-3" />
-      <h2 class="font-semibold text-lg mb-1">Tidak ada tugas</h2>
-      <p class="text-muted text-sm">Belum ada tugas untuk filter "{{ tipeLabel(filterType) }}"</p>
+      <UIcon :name="hasData ? 'i-lucide-search-x' : 'i-lucide-inbox'" class="text-5xl text-muted mb-3" />
+      <h2 class="font-semibold text-lg mb-1">
+        {{ hasData ? 'Tidak ada hasil' : 'Belum ada tugas' }}
+      </h2>
+      <p class="text-muted text-sm">
+        {{ hasData ? 'Tidak ada tugas yang cocok dengan pencarian atau filter.' : 'Data tugas & ujian belum diisi.' }}
+      </p>
+      <UButton
+        v-if="hasData"
+        label="Reset filter"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        size="sm"
+        class="mt-4"
+        @click="resetFilters"
+      />
     </div>
   </UContainer>
 </template>

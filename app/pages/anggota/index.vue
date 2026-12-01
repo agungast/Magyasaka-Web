@@ -9,31 +9,7 @@ useSeoMeta({ title: 'Anggota Kelas - Magyasaka' })
 const { data: members, error, refresh } = useMembers()
 
 const searchQuery = ref('')
-const sortBy = ref<'nim' | 'nama'>('nim')
 const sortDirection = ref<'asc' | 'desc'>('asc')
-
-const sortOptions = [
-  { label: 'NIM (A–Z)', field: 'nim', direction: 'asc' },
-  { label: 'NIM (Z–A)', field: 'nim', direction: 'desc' },
-  { label: 'Nama (A–Z)', field: 'nama', direction: 'asc' },
-  { label: 'Nama (Z–A)', field: 'nama', direction: 'desc' }
-] as const
-
-const activeSort = computed(() =>
-  sortOptions.find(o => o.field === sortBy.value && o.direction === sortDirection.value) ?? sortOptions[0]
-)
-
-const sortItems = computed(() =>
-  sortOptions.map(o => ({
-    type: 'checkbox' as const,
-    label: o.label,
-    checked: o === activeSort.value,
-    onSelect: () => {
-      sortBy.value = o.field
-      sortDirection.value = o.direction
-    }
-  }))
-)
 
 const filteredMembers = computed(() => {
   let items = members.value || []
@@ -46,10 +22,7 @@ const filteredMembers = computed(() => {
     )
   }
   const dir = sortDirection.value === 'asc' ? 1 : -1
-  return [...items].sort((a: any, b: any) => {
-    if (sortBy.value === 'nim') return a.nim.localeCompare(b.nim, undefined, { numeric: true }) * dir
-    return a.nama.localeCompare(b.nama) * dir
-  })
+  return [...items].sort((a: any, b: any) => a.nim.localeCompare(b.nim, undefined, { numeric: true }) * dir)
 })
 
 const totalMembers = computed(() => members.value?.length || 0)
@@ -90,17 +63,15 @@ const totalMembers = computed(() => members.value?.length || 0)
         />
       </div>
       <div class="self-start">
-        <UDropdownMenu :items="sortItems" :content="{ align: 'end' }">
-          <UButton
-            :label="activeSort.label"
-            icon="i-lucide-arrow-up-down"
-            trailing-icon="i-lucide-chevron-down"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            aria-label="Urutkan anggota"
-          />
-        </UDropdownMenu>
+        <UButton
+          :icon="sortDirection === 'asc' ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up'"
+          :aria-label="sortDirection === 'asc' ? 'Urutkan dari atas ke bawah' : 'Urutkan dari bawah ke atas'"
+          :title="sortDirection === 'asc' ? 'Urutan: atas ke bawah' : 'Urutan: bawah ke atas'"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          @click="sortDirection = sortDirection === 'asc' ? 'desc' : 'asc'"
+        />
       </div>
     </div>
 

@@ -11,6 +11,8 @@ const { data: items, refresh } = useAsyncData('admin-projects', async () => {
   return (data || []) as any[]
 })
 
+const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ nama: '', deskripsi: '', detail: '', thumbnail_url: '', screenshots: [] as string[], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: '', is_highlighted: false, kategori: 'akademik' })
@@ -206,7 +208,7 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in items" :key="p.id" class="border-b border-default/50">
+            <tr v-for="p in pagedItems" :key="p.id" class="border-b border-default/50">
               <td class="py-2">{{ p.nama }}</td>
               <td class="py-2">{{ p.kategori }}</td>
               <td class="py-2">{{ p.is_highlighted ? 'Ya' : 'Tidak' }}</td>
@@ -219,6 +221,13 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
         </table>
       </div>
     </UCard>
+
+    <AdminPagination
+      v-model:page="page"
+      v-model:items-per-page="itemsPerPage"
+      :total="total"
+      :page-size-options="[10, 20, 50, 100]"
+    />
 
     <UModal v-model:open="modalOpen" :ui="{ content: 'max-w-4xl' }">
       <template #content>

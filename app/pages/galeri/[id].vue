@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { useSeoMeta } from '#app'
 import { useAlbum } from '~/composables/useData'
-import { isVideoUrl } from '~/composables/useGalleryUpload'
+import { downloadMedia, isVideoUrl, mediaFilename } from '~/composables/useGalleryUpload'
 // Fase 3: Detail Album + Lightbox
 const route = useRoute()
 const albumId = route.params.id as string
@@ -40,6 +40,53 @@ function nextPhoto() {
 function prevPhoto() {
   if (lightboxIndex.value > 0) {
     lightboxIndex.value--
+  }
+}
+
+// Unduhan: hanya foto (video dilewati). `download` attribute tidak berlaku
+// untuk URL cross-origin, jadi file diambil lewat fetch + blob.
+const downloading = ref(false)
+const downloadError = ref('')
+
+const images = computed(() =>
+  (album.value?.photos || []).filter((p: any) => p.url && !isVideoUrl(p.url))
+)
+
+const currentPhoto = computed(() => album.value?.photos?.[lightboxIndex.value] || null)
+const canDownloadCurrent = computed(() =>
+  !!currentPhoto.value?.url && !isVideoUrl(currentPhoto.value.url)
+)
+
+async function downloadPhoto(photo: any, index: number) {
+  try {
+    downloadError.value = ''
+    await downloadMedia(photo.url, mediaFilename(photo.url, `${album.value?.nama || 'album'}-${index + 1}`))
+  } catch {
+    downloadError.value = 'Foto gagal diunduh. Coba lagi.'
+  }
+}
+
+function downloadCurrent() {
+  const photo = currentPhoto.value
+  if (!photo?.url) return
+  downloadPhoto(photo, lightboxIndex.value)
+}
+
+async function downloadAll() {
+  if (!album.value || downloading.value) return
+  downloading.value = true
+  downloadError.value = ''
+  try {
+    const list = images.value
+    for (let i = 0; i < list.length; i++) {
+      await downloadMedia(list[i]!.url, mediaFilename(list[i]!.url, `${album.value.nama}-${i + 1}`))
+      // Jeda kecil agar browser tidak memblokir unduhan beruntun.
+      await new Promise(resolve => setTimeout(resolve, 300))
+    }
+  } catch {
+    downloadError.value = 'Sebagian foto gagal diunduh. Periksa koneksi lalu coba lagi.'
+  } finally {
+    downloading.value = false
   }
 }
 
@@ -93,6 +140,17 @@ if (import.meta.client) {
           {{ album.photos?.length || 0 }} foto
         </span>
       </div>
+      <div v-if="images.length" class="mt-4">
+        <UButton
+          label="Unduh semua foto"
+          icon="i-lucide-download"
+          variant="outline"
+          size="sm"
+          :loading="downloading"
+          @click="downloadAll"
+        />
+        <p v-if="downloadError" class="text-error text-xs mt-2">{{ downloadError }}</p>
+      </div>
     </div>
 
     <div v-else class="py-20 text-center text-muted">Album ini tidak ditemukan.</div>
@@ -139,9 +197,20 @@ if (import.meta.client) {
       >
         <button
           class="absolute top-4 right-4 z-10 text-white/70 hover:text-white p-2"
+          aria-label="Tutup"
           @click="closeLightbox"
         >
           <UIcon name="i-lucide-x" class="text-2xl" />
+        </button>
+
+        <button
+          v-if="canDownloadCurrent"
+          class="absolute top-4 right-14 z-10 text-white/70 hover:text-white p-2"
+          aria-label="Unduh foto ini"
+          title="Unduh foto ini"
+          @click="downloadCurrent"
+        >
+          <UIcon name="i-lucide-download" class="text-2xl" />
         </button>
 
         <button

@@ -11,6 +11,8 @@ const { data: albums, refresh } = useAsyncData('admin-albums', async () => {
   return (data || []) as any[]
 })
 
+const { page, total, pagedItems: pagedAlbums } = usePagination(albums, 5)
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false })
@@ -264,7 +266,7 @@ if (import.meta.client) {
     </div>
 
     <div class="space-y-3">
-      <UCard v-for="album in albums" :key="album.id">
+      <UCard v-for="album in pagedAlbums" :key="album.id">
         <div class="flex items-start justify-between gap-3 mb-3">
           <div>
             <h3 class="font-semibold">{{ album.nama }}</h3>
@@ -311,6 +313,8 @@ if (import.meta.client) {
         />
       </UCard>
     </div>
+
+    <AdminPagination v-model:page="page" :items-per-page="5" :total="total" />
 
     <UModal v-model:open="modalOpen">
       <template #content>

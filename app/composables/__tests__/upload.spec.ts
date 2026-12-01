@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isHeicFile, isVideoFile, isVideoUrl, videoExt } from '../useGalleryUpload'
+import { isHeicFile, isVideoFile, isVideoUrl, mediaFilename, videoExt } from '../useGalleryUpload'
 
 function file(name: string, type = ''): File {
   return new File([''], name, { type })
@@ -31,5 +31,16 @@ describe('deteksi media', () => {
     expect(videoExt(file('clip.MOV'))).toBe('mov')
     expect(videoExt(file('clip', 'video/webm'))).toBe('webm')
     expect(videoExt(file('clip.mkv'))).toBe('mp4')
+  })
+})
+
+describe('mediaFilename', () => {
+  it('memakai ekstensi asli dan membersihkan nama dasar', () => {
+    expect(mediaFilename('https://x/storage/a.WEBP?token=1', 'Album/Ulang 2024-1'))
+      .toBe('Album-Ulang 2024-1.webp')
+  })
+
+  it('fallback ke jpg tanpa ekstensi', () => {
+    expect(mediaFilename('https://x/storage/file', 'album')).toBe('album.jpg')
   })
 })

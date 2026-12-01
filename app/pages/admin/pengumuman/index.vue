@@ -9,6 +9,8 @@ const { data: items, refresh } = useAsyncData('admin-announcements', async () =>
   return (data || []) as any[]
 })
 
+const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' })
@@ -106,7 +108,7 @@ const kategoriOpts = [
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in items" :key="a.id" class="border-b border-default/50">
+            <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
               <td class="py-2">
                 <p class="font-medium">{{ a.judul }}</p>
                 <p class="text-xs text-muted line-clamp-1">{{ a.konten }}</p>
@@ -122,6 +124,13 @@ const kategoriOpts = [
         </table>
       </div>
     </UCard>
+
+    <AdminPagination
+      v-model:page="page"
+      v-model:items-per-page="itemsPerPage"
+      :total="total"
+      :page-size-options="[10, 20, 50, 100]"
+    />
 
     <UModal v-model:open="modalOpen">
       <template #content>

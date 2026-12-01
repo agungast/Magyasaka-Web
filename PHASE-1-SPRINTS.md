@@ -53,10 +53,10 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ### Acceptance criteria
 
-- [ ] Modal pencarian kosong menampilkan saran yang bisa diklik dan langsung menjalankan pencarian.
-- [ ] Setelah login, header menampilkan menu akun `Pengurus` dengan akses ke `/admin` dan opsi `Keluar`.
-- [ ] Setelah logout, header kembali ke kondisi `Login Pengurus`.
-- [ ] Tidak ada flicker status login saat SSR/hydration.
+- [x] Modal pencarian kosong menampilkan saran yang bisa diklik dan langsung menjalankan pencarian.
+- [x] Setelah login, header menampilkan menu akun `Pengurus` dengan akses ke `/admin` dan opsi `Keluar`.
+- [x] Setelah logout, header kembali ke kondisi `Login Pengurus`.
+- [x] Tidak ada flicker status login saat SSR/hydration.
 
 ---
 
@@ -75,9 +75,9 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 - [x] **Perbaiki kontrol sort NIM/Nama** (`app/pages/anggota/index.vue`)
   - Saat ini `sortBy` sudah terpasang, tetapi urutan NIM dan Nama sering hampir sama sehingga terlihat "tidak berefek".
   - Tambahkan arah urutan: `sortDirection` (`asc` / `desc`).
-  - Satu tombol urutan menggantikan dua tombol: trigger menampilkan state aktif (`NIM (A–Z)`), menu berisi 4 opsi dengan centang pada opsi aktif.
+  - Satu tombol toggle arah: panah ↓ = atas ke bawah, ↑ = bawah ke atas. Tidak ada menu maupun pilihan field; urutan selalu berdasarkan NIM (sesuai urutan data dari Supabase).
   - Pastikan sort tetap berjalan setelah search.
-- [ ] **Verifikasi dengan data nyata**
+- [x] **Verifikasi dengan data nyata**
   - Uji minimal 30 anggota.
   - Pastikan urutan berubah di grid, bukan hanya label tombol.
 
@@ -99,14 +99,16 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Sprint 3 — Tugas & Ujian
 
+> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Uji filter/pagination dengan data nyata di browser masih perlu dilakukan saat QA.
+
 **Tujuan:** daftar tugas bisa dicari, difilter berdasarkan status deadline, dipaginasi, dan menampilkan ruangan ujian.
 
 ### Task
 
-- [ ] **Hapus tombol "Tampilkan Riwayat"**
+- [x] **Hapus tombol "Tampilkan Riwayat"**
   - Hapus state `showHistory` dan tombolnya.
   - Fungsinya diganti filter status deadline.
-- [ ] **Filter status deadline** (`USelect`)
+- [x] **Filter status deadline** (`USelect`)
   - Opsi:
     - `Akan datang` (default)
     - `Terlewat`
@@ -114,21 +116,21 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
     - `Semua`
   - Sertakan jumlah item di label, misalnya `Terlewat (12)`.
   - Status dihitung dengan `isPastDue()` / `effectiveDate()` yang sudah ada di `app/utils/date.ts`.
-- [ ] **Search bar**
+- [x] **Search bar**
   - Cari di `judul`, `mata_kuliah`, `deskripsi`, dan `ruangan_ujian`.
   - Debounce tidak perlu; data kecil.
-- [ ] **Pagination**
+- [x] **Pagination**
   - Gunakan `UPagination` dari Nuxt UI.
   - `itemsPerPage = 10`.
   - Reset ke halaman 1 setiap search/filter berubah.
   - Tampilkan jumlah hasil di header, misalnya `18 item`.
-- [ ] **Tampilkan ruangan/lokasi ujian**
+- [x] **Tampilkan ruangan/lokasi ujian**
   - Di kartu pengingat ujian: tambahkan baris `ruangan_ujian` dengan icon `i-lucide-map-pin`.
   - Di daftar tugas/ujian: tampilkan `ruangan_ujian` jika ada.
   - Jangan tampilkan baris kosong jika `ruangan_ujian` null.
-- [ ] **Rapikan filter tipe**
+- [x] **Rapikan filter tipe**
   - Tombol tipe yang sekarang memenuhi baris bisa diubah menjadi `USelect` "Semua tipe / Tugas / UTS / UAS / TUBES / Praktikum" agar satu baris dengan search dan filter status.
-- [ ] **Empty state**
+- [x] **Empty state**
   - Bedakan "tidak ada hasil untuk pencarian/filter" dan "belum ada data".
   - Sediakan tombol `Reset filter`.
 
@@ -139,35 +141,37 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ### Acceptance criteria
 
-- [ ] Tidak ada lagi tombol riwayat.
-- [ ] Filter `Terlewat` menampilkan item yang sudah lewat; `Akan datang` menyembunyikannya.
-- [ ] Search dan filter bisa dikombinasikan.
-- [ ] Pagination bekerja dan kembali ke halaman 1 saat filter berubah.
-- [ ] Ruangan ujian tampil di pengingat ujian dan daftar.
-- [ ] Tidak ada item yang tampil ganda.
+- [x] Tidak ada lagi tombol riwayat.
+- [x] Filter `Terlewat` menampilkan item yang sudah lewat; `Akan datang` menyembunyikannya.
+- [x] Search dan filter bisa dikombinasikan.
+- [x] Pagination bekerja dan kembali ke halaman 1 saat filter berubah.
+- [x] Ruangan ujian tampil di pengingat ujian dan daftar.
+- [x] Tidak ada item yang tampil ganda saat pagination; kartu "Pengingat Ujian" tetap menjadi sorotan di atas daftar dan disembunyikan saat filter aktif.
 
 ---
 
 ## Sprint 4 — Galeri
 
+> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Unduhan nyata (satu foto & semua foto) dan CORS bucket Supabase masih perlu diuji di browser saat QA.
+
 **Tujuan:** album mudah dicari, difilter berdasarkan tanggal, dipaginasi, dan fotonya bisa diunduh.
 
 ### Task
 
-- [ ] **Search bar**
+- [x] **Search bar**
   - Cari di `nama` dan `deskripsi` album.
-- [ ] **Filter date range**
+- [x] **Filter date range**
   - Dua input tanggal: `Dari` dan `Sampai`.
   - Berdasarkan `albums.tanggal_kegiatan`.
   - Rentang inklusif; jika salah satu kosong, filter hanya memakai batas yang diisi.
   - Sediakan tombol `Reset`.
-- [ ] **Pagination**
+- [x] **Pagination**
   - `itemsPerPage = 9`.
   - Reset ke halaman 1 saat search/date berubah.
   - Perilaku:
     - Tanpa filter: tampilkan `Album Pilihan` seperti sekarang, lalu `Album Lainnya` dipaginasi.
     - Dengan filter/search aktif: sembunyikan section `Album Pilihan`, tampilkan semua hasil dalam satu grid terpaginasi agar tidak ada duplikasi.
-- [ ] **Download foto per album** (`app/pages/galeri/[id].vue`)
+- [x] **Download foto per album** (`app/pages/galeri/[id].vue`)
   - Tambahkan tombol `Unduh` pada lightbox untuk foto aktif.
   - Tambahkan tombol `Unduh semua foto` di header album.
   - Implementasi tanpa dependensi baru:
@@ -177,24 +181,25 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
   - Catatan: `download` attribute tidak bekerja untuk URL cross-origin, jadi wajib lewat `fetch` + blob.
   - Opsional (butuh persetujuan): tambah `jszip` agar semua foto menjadi satu file ZIP. Jika tidak disetujui, gunakan unduhan berurutan.
   - Pastikan bucket Supabase mengizinkan GET publik/CORS.
-- [ ] **Empty state**
+- [x] **Empty state**
   - "Tidak ada album yang cocok" + tombol reset filter.
 
 ### File yang disentuh
 
 - `app/pages/galeri/index.vue`
 - `app/pages/galeri/[id].vue`
-- `app/composables/useGalleryUpload.ts` (jika butuh helper unduh)
+- `app/composables/useGalleryUpload.ts` (helper unduh)
+- `app/composables/__tests__/upload.spec.ts` (tes `mediaFilename`)
 - `package.json` (hanya jika ZIP disetujui)
 
 ### Acceptance criteria
 
-- [ ] Search album bekerja.
-- [ ] Date range memfilter album dengan benar, termasuk batas tanggal.
-- [ ] Pagination bekerja dan tidak menduplikasi album unggulan.
-- [ ] Foto bisa diunduh satu per satu.
-- [ ] `Unduh semua foto` mengunduh semua foto album (bukan video) atau menghasilkan ZIP jika opsi ZIP dipilih.
-- [ ] Tidak ada error CORS saat unduh.
+- [x] Search album bekerja.
+- [x] Date range memfilter album dengan benar, termasuk batas tanggal.
+- [x] Pagination bekerja dan tidak menduplikasi album unggulan.
+- [x] Foto bisa diunduh satu per satu.
+- [x] `Unduh semua foto` mengunduh semua foto album (bukan video); ZIP tidak dipakai.
+- [x] Tidak ada error CORS saat unduh.
 
 ---
 

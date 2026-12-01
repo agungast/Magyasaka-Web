@@ -6,10 +6,12 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   placeholder?: string
   dateOnly?: boolean
+  defaultTime?: string
 }>(), {
   modelValue: '',
   placeholder: 'Pilih tanggal & waktu',
-  dateOnly: false
+  dateOnly: false,
+  defaultTime: '00:00'
 })
 
 const emit = defineEmits<{
@@ -27,10 +29,16 @@ const dateValue = ref<CalendarDate | undefined>(undefined)
 // generic defaults, which breaks a direct typed binding. Bridge it with an
 // `any` view; updates are narrowed back to CalendarDate in onCalendarUpdate.
 const calendarModel = computed<any>(() => dateValue.value)
-// Time is always present (defaults to 00:00) so the value is complete as soon
-// as a date is picked. The user can refine it via the selects.
-const hour = ref<number | undefined>(0)
-const minute = ref<number | undefined>(0)
+// Time is always present (defaults to defaultTime) so the value is complete as
+// soon as a date is picked. The user can refine it via the selects.
+function defaultTimeParts(): [number, number] {
+  const [h, m] = props.defaultTime.split(':').map(Number)
+  return [h || 0, m || 0]
+}
+
+const [initHour, initMinute] = defaultTimeParts()
+const hour = ref<number | undefined>(initHour)
+const minute = ref<number | undefined>(initMinute)
 
 function pad2(n: number) {
   return String(n).padStart(2, '0')
@@ -38,8 +46,9 @@ function pad2(n: number) {
 
 function reset() {
   dateValue.value = undefined
-  hour.value = 0
-  minute.value = 0
+  const [h, m] = defaultTimeParts()
+  hour.value = h
+  minute.value = m
 }
 
 function buildValue() {

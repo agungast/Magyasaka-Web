@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useAlbums } from '~/composables/useData'
 import { isVideoUrl } from '~/composables/useGalleryUpload'
@@ -12,14 +12,60 @@ const { data: albums, status: albumsStatus, error, refresh } = useAlbums()
 // state "Belum ada album".
 const loading = computed(() => albumsStatus.value === 'pending' || albumsStatus.value === 'idle')
 
-const featuredAlbums = computed(() =>
-  albums.value?.filter((a: any) => a.is_featured) || []
-)
+const searchQuery = ref('')
+const dateFrom = ref('')
+const dateTo = ref('')
+const page = ref(1)
+const itemsPerPage = 9
 
 const allAlbums = computed(() => albums.value || [])
 
-// Album unggulan sudah tampil di atas; jangan ulang foto yang sama di bawah.
+const featuredAlbums = computed(() =>
+  allAlbums.value.filter((a: any) => a.is_featured)
+)
+
+// Album unggulan sudah tampil di atas; jangan ulang album yang sama di bawah.
 const otherAlbums = computed(() => allAlbums.value.filter((a: any) => !a.is_featured))
+
+const hasFilter = computed(() =>
+  !!searchQuery.value.trim() || !!dateFrom.value || !!dateTo.value
+)
+
+// `tanggal_kegiatan` bertipe DATE; potong waktu bila ada agar perbandingan
+// string tetap inklusif per hari.
+const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '')
+
+const filteredAlbums = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const from = dateOnly(dateFrom.value)
+  const to = dateOnly(dateTo.value)
+  return allAlbums.value.filter((a: any) => {
+    if (q && !`${a.nama || ''} ${a.deskripsi || ''}`.toLowerCase().includes(q)) return false
+    if (!from && !to) return true
+    const d = dateOnly(a.tanggal_kegiatan)
+    if (!d) return false
+    return (!from || d >= from) && (!to || d <= to)
+  })
+})
+
+// Tanpa filter: unggulan tampil terpisah, sisanya dipaginasi.
+// Dengan filter: semua hasil masuk satu grid agar tidak ada album ganda.
+const visibleAlbums = computed(() => hasFilter.value ? filteredAlbums.value : otherAlbums.value)
+const visibleCount = computed(() => visibleAlbums.value.length)
+const pagedAlbums = computed(() => {
+  const start = (page.value - 1) * itemsPerPage
+  return visibleAlbums.value.slice(start, start + itemsPerPage)
+})
+
+watch([searchQuery, dateFrom, dateTo], () => {
+  page.value = 1
+})
+
+function resetFilters() {
+  searchQuery.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
+}
 
 function formatDate(dateStr: string) {
   if (!dateStr) return ''
@@ -63,8 +109,36 @@ function coverOf(album: any) {
     <DataError v-else-if="error" @retry="refresh()" />
 
     <template v-else>
-    <!-- Album Terbaru / Featured -->
-    <section v-if="featuredAlbums.length > 0" class="mb-12">
+    <!-- Pencarian & filter tanggal -->
+    <div class="flex flex-col md:flex-row md:items-end gap-3 mb-8">
+      <UInput
+        v-model="searchQuery"
+        icon="i-lucide-search"
+        placeholder="Cari album..."
+        class="flex-1"
+        aria-label="Cari album"
+      />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-xs text-muted mb-1">Dari</span>
+          <UInput v-model="dateFrom" type="date" class="w-full md:w-40" aria-label="Dari tanggal" />
+        </div>
+        <div>
+          <span class="block text-xs text-muted mb-1">Sampai</span>
+          <UInput v-model="dateTo" type="date" class="w-full md:w-40" aria-label="Sampai tanggal" />
+        </div>
+      </div>
+      <UButton
+        v-if="hasFilter"
+        label="Reset"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        @click="resetFilters"
+      />
+    </div>
+
+    <!-- Album Pilihan: hanya tanpa filter, agar tidak menduplikasi hasil -->
+    <section v-if="!hasFilter && featuredAlbums.length > 0" class="mb-12">
       <div class="flex items-center gap-2 mb-6">
         <UIcon name="i-lucide-sparkles" class="text-primary text-xl" />
         <h2 class="text-lg font-semibold">Album Pilihan</h2>
@@ -108,15 +182,17 @@ function coverOf(album: any) {
       </div>
     </section>
 
-    <!-- Semua Album (selain unggulan) -->
-    <section v-if="otherAlbums.length">
+    <!-- Daftar album: sisanya saat tanpa filter, atau semua hasil saat filter aktif -->
+    <section v-if="pagedAlbums.length">
       <div class="flex items-center gap-2 mb-6">
-        <UIcon name="i-lucide-folder" class="text-primary text-xl" />
-        <h2 class="text-lg font-semibold">{{ featuredAlbums.length ? 'Album Lainnya' : 'Semua Album' }}</h2>
+        <UIcon :name="hasFilter ? 'i-lucide-search' : 'i-lucide-folder'" class="text-primary text-xl" />
+        <h2 class="text-lg font-semibold">
+          {{ hasFilter ? `Hasil Pencarian (${visibleCount})` : (featuredAlbums.length ? 'Album Lainnya' : 'Semua Album') }}
+        </h2>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <NuxtLink
-          v-for="album in otherAlbums"
+          v-for="album in pagedAlbums"
           :key="album.id"
           :to="`/galeri/${album.id}`"
           class="group"
@@ -147,7 +223,29 @@ function coverOf(album: any) {
       </div>
     </section>
 
-    <div v-if="allAlbums.length === 0" class="text-center py-16">
+    <div v-if="visibleCount > itemsPerPage" class="flex justify-center mt-6">
+      <UPagination
+        v-model:page="page"
+        :total="visibleCount"
+        :items-per-page="itemsPerPage"
+      />
+    </div>
+
+    <div v-if="hasFilter && visibleCount === 0" class="text-center py-16">
+      <UIcon name="i-lucide-search-x" class="text-5xl text-muted mb-3" />
+      <h3 class="font-semibold text-lg mb-1">Tidak ada album yang cocok</h3>
+      <p class="text-muted text-sm">Coba kata kunci atau rentang tanggal lain.</p>
+      <UButton
+        label="Reset filter"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        size="sm"
+        class="mt-4"
+        @click="resetFilters"
+      />
+    </div>
+
+    <div v-else-if="allAlbums.length === 0" class="text-center py-16">
       <UIcon name="i-lucide-image-off" class="text-5xl text-muted mb-3" />
       <h3 class="font-semibold text-lg mb-1">Belum ada album</h3>
       <p class="text-muted text-sm">Album kegiatan akan ditampilkan di sini</p>

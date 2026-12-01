@@ -13,6 +13,8 @@ const { data: items, refresh } = useAsyncData('admin-assignments', async () => {
   return data || []
 })
 
+const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', deskripsi: '', mata_kuliah: '', tipe: 'tugas', deadline: '', tanggal_ujian: '', ruangan_ujian: '' })
@@ -119,7 +121,7 @@ function formatDateTime(value: string | null | undefined) {
     <UCard>
       <!-- Mobile: kartu per tugas/ujian -->
       <div class="space-y-3 md:hidden">
-        <div v-for="a in items" :key="a.id" class="rounded-lg border border-default p-3">
+        <div v-for="a in pagedItems" :key="a.id" class="rounded-lg border border-default p-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="font-medium wrap-break-words">{{ a.judul }}</p>
@@ -133,7 +135,7 @@ function formatDateTime(value: string | null | undefined) {
           <dl class="mt-2 space-y-1 text-xs">
             <div class="flex items-center justify-between gap-3">
               <dt class="shrink-0 text-muted">Tipe</dt>
-              <dd class="text-right">{{ a.tipe }}</dd>
+              <dd class="text-right uppercase">{{ a.tipe }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="shrink-0 text-muted">Deadline</dt>
@@ -142,6 +144,10 @@ function formatDateTime(value: string | null | undefined) {
             <div class="flex items-center justify-between gap-3">
               <dt class="shrink-0 text-muted">Pelaksanaan</dt>
               <dd class="text-right">{{ formatDateTime(a.tanggal_ujian) }}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="shrink-0 text-muted">Ruangan</dt>
+              <dd class="text-right">{{ a.ruangan_ujian || '-' }}</dd>
             </div>
           </dl>
         </div>
@@ -158,16 +164,18 @@ function formatDateTime(value: string | null | undefined) {
               <th class="text-left py-2">Tipe</th>
               <th class="text-left py-2">Deadline</th>
               <th class="text-left py-2">Pelaksanaan</th>
+              <th class="text-left py-2">Ruangan</th>
               <th class="text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in items" :key="a.id" class="border-b border-default/50">
+            <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
               <td class="py-2">{{ a.judul }}</td>
               <td class="py-2">{{ a.mata_kuliah }}</td>
-              <td class="py-2">{{ a.tipe }}</td>
+              <td class="py-2 uppercase">{{ a.tipe }}</td>
               <td class="py-2 whitespace-nowrap">{{ formatDateTime(a.deadline) }}</td>
               <td class="py-2 whitespace-nowrap">{{ formatDateTime(a.tanggal_ujian) }}</td>
+              <td class="py-2">{{ a.ruangan_ujian || '-' }}</td>
               <td class="py-2 text-right">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(a)" />
@@ -177,6 +185,13 @@ function formatDateTime(value: string | null | undefined) {
         </table>
       </div>
     </UCard>
+
+    <AdminPagination
+      v-model:page="page"
+      v-model:items-per-page="itemsPerPage"
+      :total="total"
+      :page-size-options="[10, 20, 50, 100]"
+    />
 
     <UModal v-model:open="modalOpen">
       <template #content>
@@ -221,10 +236,10 @@ function formatDateTime(value: string | null | undefined) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deadline Pengumpulan (Tugas)</label>
-                <DateTimeField v-model="form.deadline" placeholder="Pilih tanggal & waktu deadline" />
+                <DateTimeField v-model="form.deadline" default-time="23:59" placeholder="Pilih tanggal & waktu deadline" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jadwal Pelaksanaan (Ujian/Kuis)</label>
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jadwal Pelaksanaan (Ujian/Praktikum)</label>
                 <DateTimeField v-model="form.tanggal_ujian" placeholder="Pilih tanggal & waktu pelaksanaan" />
               </div>
             </div>

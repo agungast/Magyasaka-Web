@@ -37,6 +37,31 @@ export function videoExt(file: File): string {
   return 'mp4'
 }
 
+// Unduh media lintas-origin lewat blob: atribut `download` diabaikan browser
+// untuk URL beda origin (Supabase Storage), jadi file harus di-fetch dulu.
+export async function downloadMedia(url: string, filename: string): Promise<void> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Unduhan gagal (HTTP ${res.status})`)
+  const blob = await res.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = objectUrl
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  // Beri waktu browser memulai unduhan sebelum blob dilepas.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+}
+
+// Nama file unduhan: gabungan nama dasar + ekstensi asli dari URL storage.
+export function mediaFilename(url: string, base: string): string {
+  const clean = url.split('?')[0]!.split('#')[0]!
+  const ext = /\.(\w{2,5})$/.exec(clean)?.[1]?.toLowerCase() || 'jpg'
+  const safe = base.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'media'
+  return `${safe}.${ext}`
+}
+
 // Kompres File gambar menjadi Blob WebP. Sisi terpanjang diskalakan ke maxDim
 // dan dikodekan ulang dengan `quality`. Orientasi EXIF dihormati lewat
 // createImageBitmap({ imageOrientation: 'from-image' }) supaya foto ponsel
