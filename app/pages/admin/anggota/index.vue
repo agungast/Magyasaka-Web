@@ -4,7 +4,7 @@
 //  Nuxt‑4 menyediakan auto‑imports, tetapi TypeScript/Volar
 //  memerlukan deklarasi eksplisit agar diagnostics berfungsi.
 // ------------------------------------------------------------
-import { ref, reactive } from 'vue'
+import { computed, ref, reactive } from 'vue'
 import { useSeoMeta, useAsyncData } from '#app'
 import { UButton, UCard, UModal, UInput, USelect, UIcon } from '#components'
 import { useAvatarUpload } from '~/composables/useAvatarUpload'
@@ -135,6 +135,21 @@ async function executeDelete() {
 
 const statusOpts = ['aktif', 'tidak aktif', 'cuti'].map(s => ({ label: s, value: s }))
 
+const sortNim = ref('asc')
+const searchQuery = ref('')
+// Cari di nama, NIM, dan email sekaligus — tiga hal yang paling sering diingat.
+// Dibandingkan sebagai angka per segmen, jadi format NIM apa pun tetap urut benar.
+const sortedItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = (items.value || []).filter((m: any) =>
+    !q || [m.nama, m.nim, m.email].some(v => String(v || '').toLowerCase().includes(q))
+  )
+  return list.sort((a: any, b: any) => {
+    const cmp = String(a.nim || '').localeCompare(String(b.nim || ''), undefined, { numeric: true })
+    return sortNim.value === 'desc' ? -cmp : cmp
+  })
+})
+
 // --- Upload foto profil ---
 function initials(name: string) {
   return (name || '').split(' ').filter(Boolean).map(n => n[0]).join('').substring(0, 2).toUpperCase() || '?'
@@ -170,16 +185,30 @@ function removePhoto() {
       <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
     </div>
 
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+      <UButton
+        :icon="sortNim === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'"
+        :label="sortNim === 'asc' ? 'NIM Terkecil' : 'NIM Terbesar'"
+        size="sm"
+        variant="outline"
+        color="neutral"
+        title="Klik untuk membalik urutan NIM"
+        @click="sortNim = sortNim === 'asc' ? 'desc' : 'asc'"
+      />
+      <UInput v-model="searchQuery" placeholder="Cari nama, NIM, atau email..." size="sm" class="sm:w-64" aria-label="Cari anggota" />
+      <p class="text-xs text-muted sm:ml-auto">{{ sortedItems.length }} anggota</p>
+    </div>
+
     <UCard>
       <!-- Mobile: kartu per anggota -->
       <div class="space-y-3 md:hidden">
-        <div v-for="m in items" :key="m.id" class="rounded-lg border border-default p-3">
+        <div v-for="m in sortedItems" :key="m.id" class="rounded-lg border border-default p-3">
           <div class="flex items-start justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
               <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-9 h-9 rounded-full object-cover shrink-0" />
               <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
               <div class="min-w-0">
-                <p class="font-medium break-words">{{ m.nama }}</p>
+                <p class="font-medium wrap-break-words">{{ m.nama }}</p>
                 <p class="text-xs text-muted">{{ m.nim }}</p>
               </div>
             </div>
@@ -199,7 +228,9 @@ function removePhoto() {
             </div>
           </dl>
         </div>
-        <p v-if="!items?.length" class="py-6 text-center text-sm text-muted">Belum ada anggota.</p>
+        <p v-if="!sortedItems.length" class="py-6 text-center text-sm text-muted">
+          {{ items?.length ? 'Tidak ada anggota yang cocok dengan pencarian.' : 'Belum ada anggota.' }}
+        </p>
       </div>
 
       <!-- Desktop: tabel -->
@@ -215,7 +246,7 @@ function removePhoto() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in items" :key="m.id" class="border-b border-default/50">
+            <tr v-for="m in sortedItems" :key="m.id" class="border-b border-default/50">
               <td class="py-2 whitespace-nowrap">{{ m.nim }}</td>
               <td class="py-2">
                 <div class="flex items-center gap-2">
@@ -229,6 +260,11 @@ function removePhoto() {
               <td class="py-2 text-right whitespace-nowrap">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(m)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(m)" />
+              </td>
+            </tr>
+            <tr v-if="!sortedItems.length">
+              <td colspan="5" class="py-6 text-center text-sm text-muted">
+                {{ items?.length ? 'Tidak ada anggota yang cocok dengan pencarian.' : 'Belum ada anggota.' }}
               </td>
             </tr>
           </tbody>

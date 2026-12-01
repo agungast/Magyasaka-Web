@@ -1,8 +1,9 @@
 <script setup lang="ts">
 
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useSupabaseClient, useAsyncData } from '#imports'
+import { effectiveDate, isPastDue } from '~/utils/date'
 
 useSeoMeta({ title: 'Kelola Tugas & Ujian - Admin Magyasaka' })
 
@@ -13,7 +14,80 @@ const { data: items, refresh } = useAsyncData('admin-assignments', async () => {
   return data || []
 })
 
-const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+const tipeOpts = ['tugas', 'uts', 'uas', 'tubes', 'praktikum'].map(t => ({ label: t.toUpperCase(), value: t }))
+
+const sortBy = ref('deadline-asc')
+const filterTipe = ref('semua')
+const filterMataKuliah = ref('semua')
+const filterStatus = ref('semua')
+const searchQuery = ref('')
+
+const sortOpts = [
+  { label: 'Deadline Terdekat', value: 'deadline-asc' },
+  { label: 'Deadline Terjauh', value: 'deadline-desc' },
+  { label: 'Terbaru Ditambahkan', value: 'newest' },
+  { label: 'Terlama Ditambahkan', value: 'oldest' }
+]
+const tipeFilterOpts = [
+  { label: 'Semua Tipe', value: 'semua' },
+  ...tipeOpts
+]
+const statusOpts = [
+  { label: 'Semua Status', value: 'semua' },
+  { label: 'Akan Datang', value: 'akan-datang' },
+  { label: 'Terlewat', value: 'terlewat' },
+  { label: 'Tanpa Tenggat', value: 'tanpa-tenggat' }
+]
+
+const mataKuliahOpts = computed(() => {
+  const names = [...new Set((items.value || []).map((a: any) => a.mata_kuliah).filter(Boolean))]
+  return [
+    { label: 'Semua Mata Kuliah', value: 'semua' },
+    ...names.sort((a, b) => a.localeCompare(b)).map(n => ({ label: n, value: n }))
+  ]
+})
+
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = (items.value || []).filter((a: any) => {
+    if (filterTipe.value !== 'semua' && a.tipe !== filterTipe.value) return false
+    if (filterMataKuliah.value !== 'semua' && a.mata_kuliah !== filterMataKuliah.value) return false
+    if (filterStatus.value !== 'semua') {
+      const date = effectiveDate(a)
+      if (filterStatus.value === 'tanpa-tenggat') return !date
+      if (filterStatus.value === 'terlewat') return isPastDue(a)
+      if (filterStatus.value === 'akan-datang') return !!date && !isPastDue(a)
+    }
+    // Judul, mata kuliah, deskripsi, dan ruangan — tanpa mengubah filter yang aktif.
+    if (q && ![a.judul, a.mata_kuliah, a.deskripsi, a.ruangan_ujian].some(v => String(v || '').toLowerCase().includes(q))) return false
+    return true
+  })
+
+  const deadlineTime = (a: any) => {
+    const d = effectiveDate(a)
+    return d ? new Date(d).getTime() : Number.POSITIVE_INFINITY
+  }
+  const newest = (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  const oldest = (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  const byDeadline = (a: any, b: any, dir: 1 | -1) => {
+    const ta = deadlineTime(a)
+    const tb = deadlineTime(b)
+    if (ta === tb) return 0
+    if (ta === Number.POSITIVE_INFINITY) return 1
+    if (tb === Number.POSITIVE_INFINITY) return -1
+    return dir * (ta - tb)
+  }
+
+  switch (sortBy.value) {
+    case 'newest': return list.sort(newest)
+    case 'oldest': return list.sort(oldest)
+    case 'deadline-desc': return list.sort((a, b) => byDeadline(a, b, -1))
+    default: return list.sort((a, b) => byDeadline(a, b, 1))
+  }
+})
+
+const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
+watch([sortBy, filterTipe, filterMataKuliah, filterStatus, searchQuery], () => { page.value = 1 })
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
@@ -92,8 +166,6 @@ async function executeDelete() {
   }
 }
 
-const tipeOpts = ['tugas', 'uts', 'uas', 'tubes', 'praktikum'].map(t => ({ label: t.toUpperCase(), value: t }))
-
 // Compact id-ID date + time for the table columns. Tugas rows carry their time
 // in `deadline`; ujian/kuis rows (uts/uas/praktikum) carry it in `tanggal_ujian`.
 function formatDateTime(value: string | null | undefined) {
@@ -116,6 +188,15 @@ function formatDateTime(value: string | null | undefined) {
         Kelola Tugas & Ujian
       </h2>
       <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
+      <USelect v-model="sortBy" :items="sortOpts" size="sm" class="sm:w-52" aria-label="Urutkan tugas" />
+      <USelect v-model="filterTipe" :items="tipeFilterOpts" size="sm" class="sm:w-40" aria-label="Filter tipe" />
+      <USelect v-model="filterMataKuliah" :items="mataKuliahOpts" size="sm" class="sm:w-52" aria-label="Filter mata kuliah" />
+      <USelect v-model="filterStatus" :items="statusOpts" size="sm" class="sm:w-44" aria-label="Filter status tenggat" />
+      <UInput v-model="searchQuery" placeholder="Cari judul, mata kuliah, atau ruangan..." size="sm" class="sm:w-64" aria-label="Cari tugas atau ujian" />
+      <p class="text-xs text-muted sm:ml-auto">{{ total }} tugas/ujian</p>
     </div>
 
     <UCard>
@@ -151,34 +232,43 @@ function formatDateTime(value: string | null | undefined) {
             </div>
           </dl>
         </div>
-        <p v-if="!items?.length" class="py-6 text-center text-sm text-muted">Belum ada tugas atau ujian.</p>
+        <p v-if="!pagedItems.length" class="py-6 text-center text-sm text-muted">
+          {{ items?.length ? 'Tidak ada tugas/ujian yang cocok dengan filter atau pencarian.' : 'Belum ada tugas atau ujian.' }}
+        </p>
       </div>
 
       <!-- Desktop: tabel -->
       <div class="hidden overflow-x-auto md:block">
-        <table class="w-full text-sm">
+        <table class="w-full min-w-225 table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
-              <th class="text-left py-2">Judul</th>
-              <th class="text-left py-2">Mata Kuliah</th>
-              <th class="text-left py-2">Tipe</th>
-              <th class="text-left py-2">Deadline</th>
-              <th class="text-left py-2">Pelaksanaan</th>
-              <th class="text-left py-2">Ruangan</th>
-              <th class="text-right py-2">Aksi</th>
+              <th class="text-left py-2 pr-8">Judul</th>
+              <th class="w-40 text-left py-2 pr-2">Mata Kuliah</th>
+              <th class="w-24 text-left py-2">Tipe</th>
+              <th class="w-36 text-left py-2">Deadline</th>
+              <th class="w-36 text-left py-2">Pelaksanaan</th>
+              <th class="w-32 text-left py-2 pr-2">Ruangan</th>
+              <th class="w-20 text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
-              <td class="py-2">{{ a.judul }}</td>
-              <td class="py-2">{{ a.mata_kuliah }}</td>
-              <td class="py-2 uppercase">{{ a.tipe }}</td>
+              <td class="py-2 pr-8">
+                <p class="truncate" :title="a.judul">{{ a.judul }}</p>
+              </td>
+              <td class="py-2 pr-2 truncate" :title="a.mata_kuliah">{{ a.mata_kuliah }}</td>
+              <td class="py-2 uppercase whitespace-nowrap">{{ a.tipe }}</td>
               <td class="py-2 whitespace-nowrap">{{ formatDateTime(a.deadline) }}</td>
               <td class="py-2 whitespace-nowrap">{{ formatDateTime(a.tanggal_ujian) }}</td>
-              <td class="py-2">{{ a.ruangan_ujian || '-' }}</td>
+              <td class="py-2 pr-2 truncate" :title="a.ruangan_ujian || '-'">{{ a.ruangan_ujian || '-' }}</td>
               <td class="py-2 text-right">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(a)" />
+              </td>
+            </tr>
+            <tr v-if="!pagedItems.length">
+              <td colspan="7" class="py-6 text-center text-sm text-muted">
+                {{ items?.length ? 'Tidak ada tugas/ujian yang cocok dengan filter atau pencarian.' : 'Belum ada tugas atau ujian.' }}
               </td>
             </tr>
           </tbody>

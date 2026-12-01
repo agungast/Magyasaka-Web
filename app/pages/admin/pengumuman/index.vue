@@ -9,7 +9,47 @@ const { data: items, refresh } = useAsyncData('admin-announcements', async () =>
   return (data || []) as any[]
 })
 
-const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+const sortBy = ref('newest')
+const filterKategori = ref('semua')
+const filterPinned = ref('semua')
+const searchQuery = ref('')
+
+const kategoriOpts = [
+  { label: 'Umum', value: 'umum' },
+  { label: 'Akademik', value: 'akademik' },
+  { label: 'Kegiatan', value: 'kegiatan' },
+  { label: 'Penting', value: 'penting' }
+]
+const sortOpts = [
+  { label: 'Terbaru Ditambahkan', value: 'newest' },
+  { label: 'Terlama Ditambahkan', value: 'oldest' }
+]
+const kategoriFilterOpts = [
+  { label: 'Semua Kategori', value: 'semua' },
+  ...kategoriOpts
+]
+const pinnedOpts = [
+  { label: 'Semua Status', value: 'semua' },
+  { label: 'Pinned: Ya', value: 'ya' },
+  { label: 'Pinned: Tidak', value: 'tidak' }
+]
+
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = (items.value || []).filter((a: any) => {
+    const kategori = (a.kategori || '').toLowerCase()
+    if (filterKategori.value !== 'semua' && kategori !== filterKategori.value) return false
+    if (filterPinned.value !== 'semua' && (a.is_pinned ? 'ya' : 'tidak') !== filterPinned.value) return false
+    // Judul, isi, dan penulis — yang biasanya diingat saat mencari pengumuman lama.
+    if (q && ![a.judul, a.konten, a.penulis].some(v => String(v || '').toLowerCase().includes(q))) return false
+    return true
+  })
+  const time = (a: any) => new Date(a.created_at).getTime()
+  return list.sort((a: any, b: any) => sortBy.value === 'oldest' ? time(a) - time(b) : time(b) - time(a))
+})
+
+const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
+watch([sortBy, filterKategori, filterPinned, searchQuery], () => { page.value = 1 })
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
@@ -78,12 +118,6 @@ async function executeDelete() {
   }
 }
 
-const kategoriOpts = [
-  { label: 'Umum', value: 'umum' },
-  { label: 'Akademik', value: 'akademik' },
-  { label: 'Kegiatan', value: 'kegiatan' },
-  { label: 'Penting', value: 'penting' }
-]
 </script>
 
 <template>
@@ -96,28 +130,41 @@ const kategoriOpts = [
       <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
     </div>
 
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+      <USelect v-model="sortBy" :items="sortOpts" size="sm" class="sm:w-56" aria-label="Urutkan pengumuman" />
+      <USelect v-model="filterKategori" :items="kategoriFilterOpts" size="sm" class="sm:w-48" aria-label="Filter kategori" />
+      <USelect v-model="filterPinned" :items="pinnedOpts" size="sm" class="sm:w-44" aria-label="Filter pinned" />
+      <UInput v-model="searchQuery" placeholder="Cari judul, isi, atau penulis..." size="sm" class="sm:w-64" aria-label="Cari pengumuman" />
+      <p class="text-xs text-muted sm:ml-auto">{{ total }} pengumuman</p>
+    </div>
+
     <UCard>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
               <th class="text-left py-2">Judul</th>
-              <th class="text-left py-2">Kategori</th>
-              <th class="text-left py-2">Pinned</th>
-              <th class="text-right py-2">Aksi</th>
+              <th class="w-32 text-left py-2">Kategori</th>
+              <th class="w-24 text-left py-2">Pinned</th>
+              <th class="w-24 text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
-              <td class="py-2">
-                <p class="font-medium">{{ a.judul }}</p>
-                <p class="text-xs text-muted line-clamp-1">{{ a.konten }}</p>
+              <td class="py-2 pr-24">
+                <p class="font-medium truncate">{{ a.judul }}</p>
+                <p class="text-xs text-muted truncate">{{ a.konten }}</p>
               </td>
-              <td class="py-2 capitalize">{{ a.kategori }}</td>
+              <td class="py-2 pr-2 capitalize truncate">{{ a.kategori }}</td>
               <td class="py-2">{{ a.is_pinned ? 'Ya' : 'Tidak' }}</td>
               <td class="py-2 text-right">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(a)" />
+              </td>
+            </tr>
+            <tr v-if="!pagedItems.length">
+              <td colspan="4" class="py-6 text-center text-sm text-muted">
+                {{ items?.length ? 'Tidak ada pengumuman yang cocok dengan filter atau pencarian.' : 'Belum ada pengumuman.' }}
               </td>
             </tr>
           </tbody>

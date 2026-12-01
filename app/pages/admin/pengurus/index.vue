@@ -24,6 +24,32 @@ const isPj = computed(() => /\bpj\b|penanggung\s*jawab/i.test(form.value.jabatan
 
 // Jabatan hanya boleh salah satu dari empat posisi struktur kelas.
 const JABATAN_ALLOWED = ['Ketua Kelas', 'Sekretaris', 'Bendahara', 'PJ']
+const jabatanFilterOpts = [
+  { label: 'Semua Jabatan', value: 'semua' },
+  ...JABATAN_ALLOWED.map(j => ({ label: j, value: j }))
+]
+const sortJabatan = ref('tertinggi')
+const filterJabatan = ref('semua')
+const jabatanKey = (value: string) =>
+  /^pj\b|penanggung\s*jawab/i.test((value || '').trim()) ? 'pj' : (value || '').trim().toLowerCase()
+const filteredOfficers = computed(() => {
+  const list = (officers.value || []).filter((o: any) =>
+    filterJabatan.value === 'semua' || jabatanKey(o.jabatan) === jabatanKey(filterJabatan.value)
+  )
+  // urutan 1 = Ketua (tertinggi); 0/kosong diletakkan paling bawah.
+  const order = (o: any) => {
+    const n = Number(o.urutan)
+    return n > 0 ? n : Number.POSITIVE_INFINITY
+  }
+  return list.sort((a: any, b: any) => {
+    const oa = order(a)
+    const ob = order(b)
+    if (oa === ob) return 0
+    if (oa === Number.POSITIVE_INFINITY) return 1
+    if (ob === Number.POSITIVE_INFINITY) return -1
+    return sortJabatan.value === 'terendah' ? ob - oa : oa - ob
+  })
+})
 const jabatanError = computed(() => {
   const value = form.value.jabatan.trim()
   if (!value) return ''
@@ -146,14 +172,28 @@ const memberOpts = computed(() => members.value?.map(m => ({
       <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
     </div>
 
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+      <UButton
+        :icon="sortJabatan === 'tertinggi' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'"
+        :label="sortJabatan === 'tertinggi' ? 'Jabatan Tertinggi' : 'Jabatan Terendah'"
+        size="sm"
+        variant="outline"
+        color="neutral"
+        title="Klik untuk membalik urutan jabatan"
+        @click="sortJabatan = sortJabatan === 'tertinggi' ? 'terendah' : 'tertinggi'"
+      />
+      <USelect v-model="filterJabatan" :items="jabatanFilterOpts" size="sm" class="sm:w-48" aria-label="Filter jabatan" />
+      <p class="text-xs text-muted sm:ml-auto">{{ filteredOfficers.length }} pengurus</p>
+    </div>
+
     <UCard>
       <!-- Mobile: kartu per pengurus -->
       <div class="space-y-3 md:hidden">
-        <div v-for="o in officers" :key="o.id" class="rounded-lg border border-default p-3">
+        <div v-for="o in filteredOfficers" :key="o.id" class="rounded-lg border border-default p-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <p class="font-medium break-words">{{ o.member?.nama }}</p>
-              <p class="text-xs text-muted break-words">
+              <p class="font-medium wrap-break-words">{{ o.member?.nama }}</p>
+              <p class="text-xs text-muted wrap-break-words">
                 {{ o.jabatan }}<span v-if="o.mata_kuliah"> · {{ o.mata_kuliah }}</span>
               </p>
             </div>
@@ -169,11 +209,13 @@ const memberOpts = computed(() => members.value?.map(m => ({
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="shrink-0 text-muted">Periode</dt>
-              <dd class="text-right break-words">{{ o.periode }}</dd>
+              <dd class="text-right wrap-break-words">{{ o.periode }}</dd>
             </div>
           </dl>
         </div>
-        <p v-if="!officers?.length" class="py-6 text-center text-sm text-muted">Belum ada pengurus.</p>
+        <p v-if="!filteredOfficers.length" class="py-6 text-center text-sm text-muted">
+          {{ officers?.length ? 'Tidak ada pengurus dengan jabatan tersebut.' : 'Belum ada pengurus.' }}
+        </p>
       </div>
 
       <!-- Desktop: tabel -->
@@ -189,7 +231,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
             </tr>
           </thead>
           <tbody>
-            <tr v-for="o in officers" :key="o.id" class="border-b border-default/50">
+            <tr v-for="o in filteredOfficers" :key="o.id" class="border-b border-default/50">
               <td class="py-2">{{ o.urutan }}</td>
               <td class="py-2">{{ o.member?.nama }}</td>
               <td class="py-2">{{ o.jabatan }}<span v-if="o.mata_kuliah" class="text-muted"> · {{ o.mata_kuliah }}</span></td>
@@ -197,6 +239,11 @@ const memberOpts = computed(() => members.value?.map(m => ({
               <td class="py-2 text-right whitespace-nowrap">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(o)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(o)" />
+              </td>
+            </tr>
+            <tr v-if="!filteredOfficers.length">
+              <td colspan="5" class="py-6 text-center text-sm text-muted">
+                {{ officers?.length ? 'Tidak ada pengurus dengan jabatan tersebut.' : 'Belum ada pengurus.' }}
               </td>
             </tr>
           </tbody>

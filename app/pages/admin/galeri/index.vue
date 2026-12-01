@@ -11,7 +11,64 @@ const { data: albums, refresh } = useAsyncData('admin-albums', async () => {
   return (data || []) as any[]
 })
 
-const { page, total, pagedItems: pagedAlbums } = usePagination(albums, 5)
+const sortBy = ref('tanggal-desc')
+const filterFeatured = ref('semua')
+const filterYear = ref('semua')
+const searchQuery = ref('')
+
+const sortOpts = [
+  { label: 'Tanggal Kegiatan Terbaru', value: 'tanggal-desc' },
+  { label: 'Tanggal Kegiatan Terlama', value: 'tanggal-asc' },
+  { label: 'Terbaru Ditambahkan', value: 'added-desc' },
+  { label: 'Terlama Ditambahkan', value: 'added-asc' }
+]
+const featuredOpts = [
+  { label: 'Semua Album', value: 'semua' },
+  { label: 'Album Unggulan', value: 'ya' },
+  { label: 'Bukan Unggulan', value: 'tidak' }
+]
+const yearOf = (a: any) => (a.tanggal_kegiatan || '').slice(0, 4)
+const yearOpts = computed(() => {
+  const years = [...new Set((albums.value || []).map(yearOf).filter(Boolean))]
+  return [
+    { label: 'Semua Tahun', value: 'semua' },
+    ...years.sort((a, b) => b.localeCompare(a)).map(y => ({ label: y, value: y }))
+  ]
+})
+
+const filteredAlbums = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = (albums.value || []).filter((a: any) => {
+    if (filterFeatured.value === 'ya' && !a.is_featured) return false
+    if (filterFeatured.value === 'tidak' && a.is_featured) return false
+    if (filterYear.value !== 'semua' && yearOf(a) !== filterYear.value) return false
+    if (q && !(a.nama || '').toLowerCase().includes(q)) return false
+    return true
+  })
+
+  const time = (value: string | null | undefined) => {
+    const t = value ? new Date(value).getTime() : Number.NaN
+    return Number.isNaN(t) ? null : t
+  }
+  const byDate = (a: any, b: any, field: string, dir: 1 | -1) => {
+    const ta = time(a[field])
+    const tb = time(b[field])
+    if (ta === tb) return 0
+    if (ta === null) return 1
+    if (tb === null) return -1
+    return dir * (ta - tb)
+  }
+
+  switch (sortBy.value) {
+    case 'tanggal-asc': return list.sort((a, b) => byDate(a, b, 'tanggal_kegiatan', 1))
+    case 'added-desc': return list.sort((a, b) => byDate(a, b, 'created_at', -1))
+    case 'added-asc': return list.sort((a, b) => byDate(a, b, 'created_at', 1))
+    default: return list.sort((a, b) => byDate(a, b, 'tanggal_kegiatan', -1))
+  }
+})
+
+const { page, total, pagedItems: pagedAlbums } = usePagination(filteredAlbums, 5)
+watch([sortBy, filterFeatured, filterYear, searchQuery], () => { page.value = 1 })
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
@@ -265,6 +322,14 @@ if (import.meta.client) {
       <UButton label="Tambah Album" icon="i-lucide-plus" @click="openCreate" />
     </div>
 
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
+      <USelect v-model="sortBy" :items="sortOpts" size="sm" class="sm:w-56" aria-label="Urutkan album" />
+      <USelect v-model="filterFeatured" :items="featuredOpts" size="sm" class="sm:w-44" aria-label="Filter status unggulan" />
+      <USelect v-model="filterYear" :items="yearOpts" size="sm" class="sm:w-36" aria-label="Filter tahun kegiatan" />
+      <UInput v-model="searchQuery" placeholder="Cari nama album..." size="sm" class="sm:w-56" aria-label="Cari nama album" />
+      <p class="text-xs text-muted sm:ml-auto">{{ total }} album</p>
+    </div>
+
     <div class="space-y-3">
       <UCard v-for="album in pagedAlbums" :key="album.id">
         <div class="flex items-start justify-between gap-3 mb-3">
@@ -312,6 +377,9 @@ if (import.meta.client) {
           @click="toggleExpand(album.id)"
         />
       </UCard>
+      <p v-if="!pagedAlbums.length" class="py-10 text-center text-sm text-muted">
+        {{ albums?.length ? 'Tidak ada album yang cocok dengan filter.' : 'Belum ada album.' }}
+      </p>
     </div>
 
     <AdminPagination v-model:page="page" :items-per-page="5" :total="total" />
