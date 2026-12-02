@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref } from 'vue'
 import { useSeoMeta } from '#app'
 import { useActiveSemester, useSchedules, semesterLabel } from '~/composables/useData'
 // Fase 2: Jadwal Kuliah — Tampilan Mingguan
@@ -14,16 +14,14 @@ const loadingData = computed(() =>
   [semesterStatus.value, scheduleStatus.value].some(s => s === 'pending' || s === 'idle')
 )
 
-const activeSemesterId = ref('')
-
-watchEffect(() => {
-  if (activeSemesterId.value || !sortedSemesters.value.length) return
-  activeSemesterId.value = sortedSemesters.value[0]?.id || ''
-})
-
+// Semester aktif = pilihan pengguna, atau semester terbaru bila belum memilih.
+// Dihitung langsung dari data (bukan diisi lewat watchEffect) supaya server dan
+// client merender state yang sama saat hydration.
+const selectedSemesterId = ref('')
 const activeSemester = computed(() =>
-  sortedSemesters.value.find((s: any) => s.id === activeSemesterId.value) || null
+  sortedSemesters.value.find((s: any) => s.id === selectedSemesterId.value) || sortedSemesters.value[0] || null
 )
+const activeSemesterId = computed(() => activeSemester.value?.id || '')
 
 // Semester 7 = periode Magang Kerja (MBKM), tidak ada jadwal perkuliahan reguler.
 const isInternshipSemester = computed(() => activeSemester.value?.nomor === 7)
@@ -116,7 +114,7 @@ const totalSKS = computed(() =>
     </div>
 
     <!-- Semester tabs -->
-    <div v-if="sortedSemesters.length" class="flex gap-2 overflow-x-auto pb-2 mb-6">
+    <div v-if="sortedSemesters.length" class="scrollbar-subtle flex gap-2 overflow-x-auto pb-2 mb-6">
       <UButton
         v-for="sem in sortedSemesters"
         :key="sem.id"
@@ -124,7 +122,7 @@ const totalSKS = computed(() =>
         :color="activeSemesterId === sem.id ? 'primary' : 'neutral'"
         :variant="activeSemesterId === sem.id ? 'solid' : 'ghost'"
         size="sm"
-        @click="activeSemesterId = sem.id"
+        @click="selectedSemesterId = sem.id"
       />
     </div>
 
@@ -143,7 +141,7 @@ const totalSKS = computed(() =>
       <div v-if="viewMode === 'week'">
       <!-- Mobile: Tab view -->
       <div class="lg:hidden mb-4">
-        <div class="flex gap-1.5 overflow-x-auto pb-2">
+        <div class="scrollbar-subtle flex gap-1.5 overflow-x-auto pb-2">
           <UButton
             v-for="day in days"
             :key="day"

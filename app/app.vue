@@ -121,11 +121,7 @@ if (import.meta.client) {
           variant="ghost"
           aria-label="Cari"
           @click="openSearch"
-        >
-          <template #trailing>
-            <UKbd class="hidden sm:inline-flex">Cari</UKbd>
-          </template>
-        </UButton>
+        />
 
         <UColorModeButton />
 
@@ -170,22 +166,25 @@ if (import.meta.client) {
           </NuxtLink>
         </nav>
         <USeparator class="my-4" />
-        <UDropdownMenu
-          v-if="isLoggedIn"
-          :items="accountItems"
-          :content="{ align: 'end' }"
-          class="w-full"
-        >
-          <UButton
-            label="Akun Pengurus"
-            icon="i-lucide-shield-check"
-            trailing-icon="i-lucide-chevron-down"
-            color="neutral"
-            variant="ghost"
-            class="w-full justify-center"
-            aria-label="Menu pengurus"
-          />
-        </UDropdownMenu>
+        <div v-if="isLoggedIn" class="flex flex-col gap-1">
+          <p class="px-3 py-1 text-xs font-semibold text-muted uppercase tracking-wider">Pengurus</p>
+          <NuxtLink
+            to="/admin"
+            class="flex items-center gap-3 px-3 py-2.5 text-base font-medium text-muted rounded-md transition-colors hover:bg-elevated/60"
+            active-class="text-primary! bg-elevated/40"
+          >
+            <UIcon name="i-lucide-layout-dashboard" class="text-lg" />
+            Panel Admin
+          </NuxtLink>
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 px-3 py-2.5 text-base font-medium text-error rounded-md transition-colors hover:bg-error/10 text-left"
+            @click="logout"
+          >
+            <UIcon name="i-lucide-log-out" class="text-lg" />
+            Keluar
+          </button>
+        </div>
         <UButton
           v-else
           to="/login"
@@ -212,11 +211,10 @@ if (import.meta.client) {
             <input
               v-model="searchQuery"
               type="text"
-              placeholder="Cari tugas, jadwal, anggota, atau proyek..."
-              class="w-full bg-transparent border-none outline-none focus-visible:outline-2 text-lg placeholder:text-muted"
+              placeholder="Cari tugas, jadwal, anggota..."
+              class="min-w-0 flex-1 bg-transparent border-none outline-none focus-visible:outline-2 text-base sm:text-lg placeholder:text-muted"
               autofocus
             >
-            <UKbd>ESC</UKbd>
           </div>
           <USeparator />
           <div class="mt-4 max-h-96 overflow-y-auto">
@@ -239,10 +237,6 @@ if (import.meta.client) {
                   @click="searchQuery = suggestion.query"
                 />
               </div>
-              <p class="text-xs text-muted mt-4 flex items-center gap-1.5">
-                <UIcon name="i-lucide-keyboard" />
-                Tekan Ctrl + K kapan saja untuk membuka pencarian
-              </p>
             </div>
             <div v-else-if="searchResults.length === 0" class="text-center py-8 text-muted">
               <UIcon name="i-lucide-search-x" class="text-4xl mb-2" />

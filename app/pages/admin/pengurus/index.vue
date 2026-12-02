@@ -308,7 +308,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
               </div>
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Urutan Tampilan</label>
-                <UInput v-model="form.urutan" type="number" :min="ketuaTaken ? 2 : 1" max="4" placeholder="1–4" size="md" class="w-full shadow-sm" :color="urutanError ? 'error' : undefined" />
+                <UInputNumber v-model="form.urutan" :min="ketuaTaken ? 2 : 1" :max="4" size="md" class="w-full shadow-sm" :color="urutanError ? 'error' : undefined" />
                 <p v-if="urutanError" class="text-xs text-error mt-1">{{ urutanError }}</p>
                 <p v-else class="text-xs text-muted mt-1">
                   1 = Ketua{{ ketuaTaken ? ' (sudah terisi)' : '' }}, 2 = Sekretaris, 3 = Bendahara, 4 = PJ Mata Kuliah

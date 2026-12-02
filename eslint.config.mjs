@@ -29,6 +29,7 @@ const customClasses = [
   'lightbox-overlay',
   'dark',
   'date-field',
+  'scrollbar-subtle',
   // Editor menganggap ini valid, tapi plugin ESLint tidak mengenalinya.
   'wrap-break-words'
 ]

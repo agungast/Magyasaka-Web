@@ -51,10 +51,15 @@ const filteredItems = computed(() => {
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
 watch([sortBy, filterKategori, filterPinned, searchQuery], () => { page.value = 1 })
 
+const PINNED_LIMIT = 3
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' })
 const loading = ref(false)
+const pinnedOthersCount = computed(() =>
+  (items.value || []).filter((a: any) => a.is_pinned && a.id !== editing.value?.id).length
+)
+const pinnedLimitReached = computed(() => pinnedOthersCount.value >= PINNED_LIMIT)
 
 function openCreate() {
   editing.value = null
@@ -69,13 +74,17 @@ function openEdit(a: any) {
 }
 
 async function save() {
+  const payload = {
+    ...form.value,
+    // Pastikan kategori selalu lowercase agar sesuai CHECK constraint di database
+    kategori: (form.value.kategori || 'umum').toLowerCase()
+  }
+  if (payload.is_pinned && pinnedLimitReached.value) {
+    alert(`Maksimal ${PINNED_LIMIT} pengumuman yang bisa di-pin. Lepas salah satu sorotan terlebih dahulu.`)
+    return
+  }
   loading.value = true
   try {
-    const payload = {
-      ...form.value,
-      // Pastikan kategori selalu lowercase agar sesuai CHECK constraint di database
-      kategori: (form.value.kategori || 'umum').toLowerCase()
-    }
     if (editing.value) {
       const { error } = await client.from('announcements').update(payload).eq('id', editing.value.id)
       if (error) throw error
@@ -140,22 +149,22 @@ async function executeDelete() {
 
     <UCard>
       <div class="overflow-x-auto">
-        <table class="w-full table-fixed text-sm">
+        <table class="w-full min-w-160 table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
-              <th class="text-left py-2">Judul</th>
-              <th class="w-32 text-left py-2">Kategori</th>
+              <th class="text-left py-2 pr-8">Judul</th>
+              <th class="w-28 text-left py-2 pr-4">Kategori</th>
               <th class="w-24 text-left py-2">Pinned</th>
               <th class="w-24 text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
-              <td class="py-2 pr-24">
+              <td class="py-2 pr-8">
                 <p class="font-medium truncate">{{ a.judul }}</p>
                 <p class="text-xs text-muted truncate">{{ a.konten }}</p>
               </td>
-              <td class="py-2 pr-2 capitalize truncate">{{ a.kategori }}</td>
+              <td class="py-2 pr-4 capitalize truncate">{{ a.kategori }}</td>
               <td class="py-2">{{ a.is_pinned ? 'Ya' : 'Tidak' }}</td>
               <td class="py-2 text-right">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
@@ -221,12 +230,16 @@ async function executeDelete() {
 
             <div class="p-3.5 rounded-xl bg-default/40 border border-default/30">
               <label class="flex items-center gap-3 text-sm cursor-pointer select-none">
-                <UCheckbox v-model="form.is_pinned" />
+                <UCheckbox v-model="form.is_pinned" :disabled="!form.is_pinned && pinnedLimitReached" />
                 <div>
                   <p class="font-medium text-default text-xs sm:text-sm">Sematkan di Beranda Utama (Highlight / Pinned)</p>
                   <p class="text-xs text-muted">Pengumuman akan ditampilkan di banner sorotan teratas beranda</p>
                 </div>
               </label>
+              <p v-if="!form.is_pinned && pinnedLimitReached" class="mt-2 text-xs text-warning flex items-center gap-1.5">
+                <UIcon name="i-lucide-triangle-alert" class="shrink-0" />
+                Batas {{ PINNED_LIMIT }} sorotan sudah tercapai. Lepas pin dari pengumuman lain terlebih dahulu.
+              </p>
             </div>
           </div>
 

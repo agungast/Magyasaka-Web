@@ -93,6 +93,13 @@ const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', deskripsi: '', mata_kuliah: '', tipe: 'tugas', deadline: '', tanggal_ujian: '', ruangan_ujian: '' })
 const loading = ref(false)
+const detailOpen = ref(false)
+const detailItem = ref<any>(null)
+
+function openDetail(a: any) {
+  detailItem.value = a
+  detailOpen.value = true
+}
 
 function openCreate() {
   editing.value = null
@@ -209,6 +216,7 @@ function formatDateTime(value: string | null | undefined) {
               <p class="text-xs text-muted wrap-break-words">{{ a.mata_kuliah }}</p>
             </div>
             <div class="flex shrink-0">
+              <UButton size="xs" variant="ghost" icon="i-lucide-info" aria-label="Detail" @click="openDetail(a)" />
               <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(a)" />
               <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(a)" />
             </div>
@@ -262,6 +270,7 @@ function formatDateTime(value: string | null | undefined) {
               <td class="py-2 whitespace-nowrap">{{ formatDateTime(a.tanggal_ujian) }}</td>
               <td class="py-2 pr-2 truncate" :title="a.ruangan_ujian || '-'">{{ a.ruangan_ujian || '-' }}</td>
               <td class="py-2 text-right">
+                <UButton size="xs" variant="ghost" icon="i-lucide-info" aria-label="Detail" @click="openDetail(a)" />
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(a)" />
               </td>
@@ -282,6 +291,63 @@ function formatDateTime(value: string | null | undefined) {
       :total="total"
       :page-size-options="[10, 20, 50, 100]"
     />
+
+    <UModal v-model:open="detailOpen">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-4 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon name="i-lucide-clipboard-list" class="text-xl" />
+              </div>
+              <div>
+                <h3 class="font-bold text-lg text-default leading-snug">Detail Tugas / Ujian</h3>
+                <p class="text-xs text-muted">Informasi lengkap tugas atau ujian</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="detailOpen = false" />
+          </div>
+
+          <!-- Body -->
+          <div class="space-y-4">
+            <div>
+              <h4 class="font-bold text-lg text-default leading-snug">{{ detailItem?.judul }}</h4>
+              <p class="text-sm text-muted">{{ detailItem?.mata_kuliah }}</p>
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                <span class="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium capitalize">{{ detailItem?.tipe }}</span>
+                <span v-if="effectiveDate(detailItem)" class="text-xs px-2.5 py-1 rounded-full bg-elevated text-muted font-medium">{{ formatDateTime(effectiveDate(detailItem)) }}</span>
+              </div>
+            </div>
+
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+              <div>
+                <dt class="text-xs text-muted">Deadline</dt>
+                <dd class="text-default font-medium">{{ formatDateTime(detailItem?.deadline) }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Pelaksanaan</dt>
+                <dd class="text-default font-medium">{{ formatDateTime(detailItem?.tanggal_ujian) }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Ruangan</dt>
+                <dd class="text-default font-medium">{{ detailItem?.ruangan_ujian || '-' }}</dd>
+              </div>
+            </dl>
+
+            <div>
+              <p class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deskripsi / Petunjuk Pengerjaan</p>
+              <p class="text-sm text-default whitespace-pre-wrap">{{ detailItem?.deskripsi || 'Belum ada deskripsi.' }}</p>
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="flex items-center justify-end pt-4 border-t border-default/30">
+            <UButton variant="outline" color="neutral" label="Tutup" size="md" class="rounded-xl px-4" @click="detailOpen = false" />
+          </div>
+        </div>
+      </template>
+    </UModal>
 
     <UModal v-model:open="modalOpen">
       <template #content>

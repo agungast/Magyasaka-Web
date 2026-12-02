@@ -86,6 +86,14 @@ const pagedAssignments = computed(() => {
 
 const hasData = computed(() => (assignments.value || []).length > 0)
 
+const detailOpen = ref(false)
+const detailTask = ref<any>(null)
+
+function openDetail(task: any) {
+  detailTask.value = task
+  detailOpen.value = true
+}
+
 watch([searchQuery, filterType, filterStatus], () => {
   page.value = 1
 })
@@ -198,7 +206,8 @@ const tipeColor: Record<string, string> = {
       <UCard
         v-for="task in pagedAssignments"
         :key="task.id"
-        class="card-hover transition-all"
+        class="card-hover transition-all cursor-pointer"
+        @click="openDetail(task)"
       >
         <div class="flex items-start gap-3">
           <!-- Icon -->
@@ -281,5 +290,64 @@ const tipeColor: Record<string, string> = {
         @click="resetFilters"
       />
     </div>
+
+    <UModal v-model:open="detailOpen">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-4 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon :name="tipeIcon[detailTask?.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-xl" />
+              </div>
+              <div>
+                <h3 class="font-bold text-lg text-default leading-snug">{{ detailTask?.judul }}</h3>
+                <p class="text-xs text-muted">{{ detailTask?.mata_kuliah }}</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="detailOpen = false" />
+          </div>
+
+          <!-- Body -->
+          <div class="space-y-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="accent inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :style="{ '--accent': tipeColor[detailTask?.tipe || 'tugas'] || '#6366f1' }">
+                  {{ tipeLabel(detailTask?.tipe) }}
+                </span>
+                <span v-if="effectiveDate(detailTask)" class="text-xs text-muted flex items-center gap-1">
+                  <UIcon name="i-lucide-clock" />
+                  {{ formatDateTime(effectiveDate(detailTask)) }}
+                </span>
+                <span v-if="detailTask?.ruangan_ujian" class="text-xs text-muted flex items-center gap-1">
+                  <UIcon name="i-lucide-map-pin" />
+                  {{ detailTask?.ruangan_ujian }}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <p class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deskripsi / Petunjuk Pengerjaan</p>
+              <div v-if="detailTask?.deskripsi" class="text-sm text-default space-y-1">
+                <template v-for="(block, bi) in parseDescription(detailTask.deskripsi)" :key="bi">
+                  <ul v-if="block.type === 'ul'" class="list-disc pl-4 space-y-1">
+                    <li v-for="(item, ii) in block.items" :key="ii">{{ item }}</li>
+                  </ul>
+                  <ol v-else-if="block.type === 'ol'" class="list-decimal pl-4 space-y-1">
+                    <li v-for="(item, ii) in block.items" :key="ii">{{ item }}</li>
+                  </ol>
+                  <p v-else class="whitespace-pre-wrap">{{ block.text }}</p>
+                </template>
+              </div>
+              <p v-else class="text-sm text-muted">Belum ada deskripsi.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end pt-4 border-t border-default/30">
+            <UButton variant="outline" color="neutral" label="Tutup" size="md" class="rounded-xl px-4" @click="detailOpen = false" />
+          </div>
+        </div>
+      </template>
+    </UModal>
   </UContainer>
 </template>

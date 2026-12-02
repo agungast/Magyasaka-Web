@@ -266,6 +266,20 @@ textarea {
   background-clip: content-box;
 }
 
+/* Scrollbar tipis untuk strip tab/scroll horizontal kecil. */
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-300) transparent;
+}
+
+.scrollbar-subtle::-webkit-scrollbar {
+  height: 4px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  border-width: 1px;
+}
+
 /* Smooth page transitions */
 .page-enter-active,
 .page-leave-active {

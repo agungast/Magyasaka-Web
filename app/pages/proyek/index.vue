@@ -125,11 +125,12 @@ const kategoriColors: Record<string, string> = {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <span class="block text-xs text-muted mb-1">Selesai dari</span>
-          <UInput v-model="dateFrom" type="date" class="w-full md:w-40" aria-label="Tanggal selesai dari" />
+          <!-- Kalender bertema, sama dengan filter tanggal di Galeri. -->
+          <DateTimeField v-model="dateFrom" date-only placeholder="Pilih tanggal" aria-label="Tanggal selesai dari" />
         </div>
         <div>
           <span class="block text-xs text-muted mb-1">Sampai</span>
-          <UInput v-model="dateTo" type="date" class="w-full md:w-40" aria-label="Tanggal selesai sampai" />
+          <DateTimeField v-model="dateTo" date-only placeholder="Pilih tanggal" aria-label="Tanggal selesai sampai" />
         </div>
       </div>
       <UButton

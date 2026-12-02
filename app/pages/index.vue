@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useActiveSemester, useAnnouncements, useAssignments, useSchedules } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
+import { announcementColors } from '~/utils/announcement'
 import { deadlineInfo, effectiveDate, formatDateTime } from '~/utils/date'
 // Fase 1: Beranda Angkatan
 const { data: announcements } = useAnnouncements()
@@ -9,13 +10,16 @@ const { data: assignments } = useAssignments()
 const { data: schedules } = useSchedules()
 const { activeSemester: currentSemester } = useActiveSemester()
 
+const PINNED_LIMIT = 3
 const pinnedAnnouncements = computed(() =>
-  announcements.value?.filter((a: any) => a.is_pinned) || []
+  (announcements.value?.filter((a: any) => a.is_pinned) || []).slice(0, PINNED_LIMIT)
 )
 
-const latestAnnouncements = computed(() =>
-  announcements.value?.slice(0, 5) || []
-)
+// "Terbaru" tidak mengulang pengumuman yang sudah tampil di Sorotan Kelas.
+const latestAnnouncements = computed(() => {
+  const shown = new Set(pinnedAnnouncements.value.map((a: any) => a.id))
+  return (announcements.value || []).filter((a: any) => !shown.has(a.id)).slice(0, 5)
+})
 
 // Tugas Mendatang: hanya yang belum selesai, urut tanggal efektif terdekat
 // (ujian memakai tanggal pelaksanaan, tugas memakai deadline). Setelah
@@ -67,17 +71,6 @@ function formatDate(dateStr?: string | null) {
 // Badge tenggat: satu sumber dengan halaman Tugas.
 const dueLabel = (a: any) => deadlineInfo(effectiveDate(a)).label
 const dueTone = (a: any) => deadlineInfo(effectiveDate(a)).color
-
-const kategoriColor: Record<string, 'error' | 'info' | 'success' | 'neutral'> = {
-  penting: 'error',
-  akademik: 'info',
-  kegiatan: 'success',
-  umum: 'neutral',
-  Penting: 'error',
-  Akademik: 'info',
-  Kegiatan: 'success',
-  Umum: 'neutral'
-}
 
 // Sapaan mengikuti jam lokal: portal terasa ditulis untuk hari ini.
 const greeting = computed(() => {
@@ -152,7 +145,7 @@ const greeting = computed(() => {
               <div class="flex flex-wrap items-center gap-2 mb-1.5">
                 <UBadge
                   :label="announcement.kategori || 'umum'"
-                  :color="kategoriColor[announcement.kategori || 'umum'] || 'neutral'"
+                  :color="announcementColors[announcement.kategori || 'umum'] || 'neutral'"
                   variant="outline"
                   size="sm"
                   class="capitalize"
@@ -274,9 +267,12 @@ const greeting = computed(() => {
 
       <!-- Sambutan Kelas / Semua Pengumuman -->
       <section>
-        <div class="flex items-center gap-2 mb-5">
-          <UIcon name="i-lucide-megaphone" class="text-primary text-lg" />
-          <h2 class="font-display text-xl md:text-2xl font-bold tracking-[-0.02em]">Pengumuman Terbaru</h2>
+        <div class="flex items-center justify-between gap-4 mb-5">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-megaphone" class="text-primary text-lg" />
+            <h2 class="font-display text-xl md:text-2xl font-bold tracking-[-0.02em]">Pengumuman Terbaru</h2>
+          </div>
+          <UButton to="/pengumuman" label="Semua" variant="link" trailing-icon="i-lucide-arrow-right" size="sm" />
         </div>
         <div v-if="latestAnnouncements.length === 0" class="text-center py-10 border-y border-default">
           <UIcon name="i-lucide-megaphone" class="text-3xl text-muted mb-2" />
@@ -313,7 +309,7 @@ const greeting = computed(() => {
               <div class="flex flex-wrap items-center gap-3 mt-2">
                 <UBadge
                   :label="announcement.kategori || 'umum'"
-                  :color="kategoriColor[announcement.kategori || 'umum'] || 'neutral'"
+                  :color="announcementColors[announcement.kategori || 'umum'] || 'neutral'"
                   variant="outline"
                   size="sm"
                   class="capitalize"

@@ -85,7 +85,7 @@ function applyPreset(start: string, end: string) {
 }
 
 const startHour = computed({
-  get: () => form.value.jam_mulai?.slice(0, 2) || '07',
+  get: () => form.value.jam_mulai?.slice(0, 2) || '00',
   set: (v) => {
     const m = form.value.jam_mulai?.slice(3, 5) || '00'
     form.value.jam_mulai = `${v}:${m}`
@@ -95,23 +95,23 @@ const startHour = computed({
 const startMinute = computed({
   get: () => form.value.jam_mulai?.slice(3, 5) || '00',
   set: (v) => {
-    const h = form.value.jam_mulai?.slice(0, 2) || '07'
+    const h = form.value.jam_mulai?.slice(0, 2) || '00'
     form.value.jam_mulai = `${h}:${v}`
   }
 })
 
 const endHour = computed({
-  get: () => form.value.jam_selesai?.slice(0, 2) || '11',
+  get: () => form.value.jam_selesai?.slice(0, 2) || '00',
   set: (v) => {
-    const m = form.value.jam_selesai?.slice(3, 5) || '50'
+    const m = form.value.jam_selesai?.slice(3, 5) || '00'
     form.value.jam_selesai = `${v}:${m}`
   }
 })
 
 const endMinute = computed({
-  get: () => form.value.jam_selesai?.slice(3, 5) || '30',
+  get: () => form.value.jam_selesai?.slice(3, 5) || '00',
   set: (v) => {
-    const h = form.value.jam_selesai?.slice(0, 2) || '10'
+    const h = form.value.jam_selesai?.slice(0, 2) || '00'
     form.value.jam_selesai = `${h}:${v}`
   }
 })
@@ -128,14 +128,33 @@ const durationText = computed(() => {
   return `${mins} mnt`
 })
 
+const toast = useToast()
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
-const form = ref({ semester_id: null as string | null, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '07:00', jam_selesai: '10:30', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' })
+const form = ref({ semester_id: null as string | null, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '00:00', jam_selesai: '00:00', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' })
 const loading = ref(false)
+
+const formErrors = ref({
+  semester_id: '',
+  mata_kuliah: '',
+  kode_mk: '',
+  dosen: '',
+  ruangan: '',
+  jam_mulai: '',
+  jam_selesai: '',
+})
+
+function clearErrors() {
+  for (const key of Object.keys(formErrors.value) as (keyof typeof formErrors.value)[]) {
+    formErrors.value[key] = ''
+  }
+}
 
 function openCreate() {
   editing.value = null
-  form.value = { semester_id: latestSemesterId.value, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '07:00', jam_selesai: '10:30', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' }
+  form.value = { semester_id: latestSemesterId.value, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '00:00', jam_selesai: '00:00', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' }
+  clearErrors()
   modalOpen.value = true
 }
 
@@ -151,23 +170,64 @@ function openEdit(s: any) {
     jam_mulai: s.jam_mulai?.slice(0, 5) || '07:00',
     jam_selesai: s.jam_selesai?.slice(0, 5) || '11:50'
   }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
-  if (!durationText.value) return alert('Jam selesai harus lebih lambat dari jam mulai.')
+  // Validasi semua field mandatory
+  clearErrors()
+  let hasError = false
+
+  if (!form.value.semester_id) {
+    formErrors.value.semester_id = 'Semester wajib dipilih'
+    hasError = true
+  }
+  if (!form.value.mata_kuliah.trim()) {
+    formErrors.value.mata_kuliah = 'Nama mata kuliah wajib diisi'
+    hasError = true
+  }
+  if (!form.value.kode_mk.trim()) {
+    formErrors.value.kode_mk = 'Kode MK wajib diisi'
+    hasError = true
+  }
+  if (!form.value.dosen.trim()) {
+    formErrors.value.dosen = 'Nama dosen pengampu wajib diisi'
+    hasError = true
+  }
+  if (!form.value.ruangan.trim()) {
+    formErrors.value.ruangan = 'Ruangan / Lab wajib diisi'
+    hasError = true
+  }
+  if (form.value.jam_mulai === '00:00') {
+    formErrors.value.jam_mulai = 'Jam mulai wajib diatur'
+    hasError = true
+  }
+  if (form.value.jam_selesai === '00:00') {
+    formErrors.value.jam_selesai = 'Jam selesai wajib diatur'
+    hasError = true
+  }
+  if (!hasError && !durationText.value) {
+    formErrors.value.jam_selesai = 'Jam selesai harus lebih lambat dari jam mulai'
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   loading.value = true
   try {
-    // Jangan kirim id/created_at/updated_at bawaan baris yang sedang diedit.
     const payload = {
       semester_id: form.value.semester_id,
-      mata_kuliah: form.value.mata_kuliah,
-      dosen: form.value.dosen,
+      mata_kuliah: form.value.mata_kuliah.trim(),
+      dosen: form.value.dosen.trim(),
       hari: form.value.hari,
       jam_mulai: form.value.jam_mulai,
       jam_selesai: form.value.jam_selesai,
-      ruangan: form.value.ruangan,
-      kode_mk: form.value.kode_mk,
+      ruangan: form.value.ruangan.trim(),
+      kode_mk: form.value.kode_mk.trim(),
       sks: form.value.sks,
       warna: form.value.warna
     }
@@ -181,7 +241,7 @@ async function save() {
     modalOpen.value = false
     await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -361,43 +421,53 @@ async function executeDelete() {
           <div class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Semester</label>
-                <USelect v-model="form.semester_id" :items="semesterOpts" placeholder="Pilih Semester" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Semester <span class="text-error">*</span></label>
+                <USelect v-model="form.semester_id" :items="semesterOpts" placeholder="Pilih Semester" size="md" class="w-full shadow-sm" :color="formErrors.semester_id ? 'error' : undefined" />
+                <p v-if="formErrors.semester_id" class="text-xs text-error mt-1">{{ formErrors.semester_id }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Hari</label>
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Hari <span class="text-error">*</span></label>
                 <USelect v-model="form.hari" :items="hariOpts" placeholder="Pilih Hari" size="md" class="w-full shadow-sm" />
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="sm:col-span-2">
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah</label>
-                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Pemrograman Web Lanjut" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah <span class="text-error">*</span></label>
+                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Pemrograman Web Lanjut" size="md" class="w-full shadow-sm" :color="formErrors.mata_kuliah ? 'error' : undefined" @input="formErrors.mata_kuliah = ''" />
+                <p v-if="formErrors.mata_kuliah" class="text-xs text-error mt-1">{{ formErrors.mata_kuliah }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Kode MK</label>
-                <UInput v-model="form.kode_mk" placeholder="TRK201" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Kode MK <span class="text-error">*</span></label>
+                <UInput v-model="form.kode_mk" placeholder="TRK201" size="md" class="w-full shadow-sm" :color="formErrors.kode_mk ? 'error' : undefined" @input="formErrors.kode_mk = ''" />
+                <p v-if="formErrors.kode_mk" class="text-xs text-error mt-1">{{ formErrors.kode_mk }}</p>
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="sm:col-span-2">
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Dosen Pengampu</label>
-                <UInput v-model="form.dosen" placeholder="Nama dosen beserta gelar" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Dosen Pengampu <span class="text-error">*</span></label>
+                <UInput v-model="form.dosen" placeholder="Nama dosen beserta gelar" size="md" class="w-full shadow-sm" :color="formErrors.dosen ? 'error' : undefined" @input="formErrors.dosen = ''" />
+                <p v-if="formErrors.dosen" class="text-xs text-error mt-1">{{ formErrors.dosen }}</p>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jumlah SKS</label>
-                <UInput v-model="form.sks" type="number" min="1" max="6" size="md" class="w-full shadow-sm" />
+                <UInputNumber v-model="form.sks" :min="1" :max="6" size="md" class="w-full shadow-sm" />
+                <p class="text-xs text-muted mt-1">Rentang 1–6 SKS</p>
               </div>
             </div>
 
             <!-- Custom Time Picker Section -->
-            <div class="p-4 rounded-xl bg-default/40 border border-default/30 space-y-3">
+            <div
+              class="p-4 rounded-xl border space-y-3 transition-colors"
+              :class="formErrors.jam_mulai || formErrors.jam_selesai
+                ? 'bg-error/5 border-error/40'
+                : 'bg-default/40 border-default/30'"
+            >
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <UIcon name="i-lucide-clock" class="text-primary text-base" />
-                  <label class="text-xs font-semibold text-muted uppercase tracking-wider">Waktu Perkuliahan</label>
+                  <label class="text-xs font-semibold text-muted uppercase tracking-wider">Waktu Perkuliahan <span class="text-error">*</span></label>
                 </div>
                 <span v-if="durationText" class="text-xs text-primary font-medium bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
                   Durasi: {{ durationText }}
@@ -406,7 +476,10 @@ async function executeDelete() {
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <!-- Jam Mulai -->
-                <div class="p-3 rounded-xl bg-elevated/80 border border-default/30 shadow-xs">
+                <div
+                  class="p-3 rounded-xl border shadow-xs transition-colors"
+                  :class="formErrors.jam_mulai ? 'bg-error/5 border-error/40' : 'bg-elevated/80 border-default/30'"
+                >
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-1.5">
                       <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
@@ -415,14 +488,18 @@ async function executeDelete() {
                     <span class="text-[11px] font-mono text-muted">{{ form.jam_mulai }} WIB</span>
                   </div>
                   <div class="flex items-center gap-2">
-                    <USelect v-model="startHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" />
+                    <USelect v-model="startHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_mulai = ''; formErrors.jam_selesai = ''" />
                     <span class="text-muted font-bold text-base select-none">:</span>
-                    <USelect v-model="startMinute" :items="minuteOptions" size="md" class="flex-1 text-center font-mono" />
+                    <USelect v-model="startMinute" :items="minuteOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_mulai = ''; formErrors.jam_selesai = ''" />
                   </div>
+                  <p v-if="formErrors.jam_mulai" class="text-xs text-error mt-2">{{ formErrors.jam_mulai }}</p>
                 </div>
 
                 <!-- Jam Selesai -->
-                <div class="p-3 rounded-xl bg-elevated/80 border border-default/30 shadow-xs">
+                <div
+                  class="p-3 rounded-xl border shadow-xs transition-colors"
+                  :class="formErrors.jam_selesai ? 'bg-error/5 border-error/40' : 'bg-elevated/80 border-default/30'"
+                >
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-1.5">
                       <div class="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
@@ -431,10 +508,11 @@ async function executeDelete() {
                     <span class="text-[11px] font-mono text-muted">{{ form.jam_selesai }} WIB</span>
                   </div>
                   <div class="flex items-center gap-2">
-                    <USelect v-model="endHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" />
+                    <USelect v-model="endHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_selesai = ''" />
                     <span class="text-muted font-bold text-base select-none">:</span>
-                    <USelect v-model="endMinute" :items="minuteOptions" size="md" class="flex-1 text-center font-mono" />
+                    <USelect v-model="endMinute" :items="minuteOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_selesai = ''" />
                   </div>
+                  <p v-if="formErrors.jam_selesai" class="text-xs text-error mt-2">{{ formErrors.jam_selesai }}</p>
                 </div>
               </div>
 
@@ -462,14 +540,17 @@ async function executeDelete() {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Ruangan / Lab</label>
-                <UInput v-model="form.ruangan" placeholder="Contoh: Lab Jaringan 2" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Ruangan / Lab <span class="text-error">*</span></label>
+                <UInput v-model="form.ruangan" placeholder="Contoh: Lab Jaringan 2" size="md" class="w-full shadow-sm" :color="formErrors.ruangan ? 'error' : undefined" @input="formErrors.ruangan = ''" />
+                <p v-if="formErrors.ruangan" class="text-xs text-error mt-1">{{ formErrors.ruangan }}</p>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Warna Aksen</label>
                 <USelect v-model="form.warna" :items="warnaOpts" placeholder="Pilih Warna" size="md" class="w-full shadow-sm" />
               </div>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->
