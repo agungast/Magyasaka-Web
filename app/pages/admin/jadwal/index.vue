@@ -37,18 +37,22 @@ const hariOpts = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'].map(h => ({ label
 // di tabel. Default: semester yang paling baru ditambahkan (created_at terbaru).
 const filterSemesterId = ref<string | null>(null)
 const filterHari = ref('all')
+const searchQuery = ref('')
 
 const filterHariOpts = [
   { label: 'Semua Hari', value: 'all' },
   ...hariOpts
 ]
 
-const filteredItems = computed(() =>
-  (items.value || []).filter((s: any) =>
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return (items.value || []).filter((s: any) =>
     (filterSemesterId.value !== null && s.semester_id === filterSemesterId.value)
     && (filterHari.value === 'all' || s.hari === filterHari.value)
+    // Mata kuliah, dosen, ruangan, dan kode MK — tanpa mengubah filter semester/hari.
+    && (!q || [s.mata_kuliah, s.dosen, s.ruangan, s.kode_mk].some(v => String(v || '').toLowerCase().includes(q)))
   )
-)
+})
 
 // Pilih otomatis semester terbaru saat data semester tersedia
 watchEffect(() => {
@@ -238,17 +242,18 @@ async function executeDelete() {
       <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
         <div class="flex flex-col sm:flex-row gap-2 flex-1">
           <USelect v-model="filterHari" :items="filterHariOpts" size="sm" class="sm:w-44" />
+          <UInput v-model="searchQuery" placeholder="Cari mata kuliah, dosen, atau ruangan..." size="sm" class="sm:w-72" aria-label="Cari jadwal" />
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs text-muted">{{ filteredItems.length }} jadwal</span>
           <UButton
-            v-if="filterHari !== 'all'"
+            v-if="filterHari !== 'all' || searchQuery"
             label="Reset"
             icon="i-lucide-x"
             size="xs"
             variant="ghost"
             color="neutral"
-            @click="filterHari = 'all'"
+            @click="filterHari = 'all'; searchQuery = ''"
           />
         </div>
       </div>
@@ -288,7 +293,9 @@ async function executeDelete() {
             </div>
           </dl>
         </div>
-        <p v-if="!filteredItems.length" class="py-6 text-center text-sm text-muted">Tidak ada jadwal untuk filter ini.</p>
+        <p v-if="!filteredItems.length" class="py-6 text-center text-sm text-muted">
+          {{ items?.length ? 'Tidak ada jadwal yang cocok dengan filter atau pencarian.' : 'Belum ada jadwal.' }}
+        </p>
       </div>
 
       <!-- Desktop: tabel -->
@@ -324,7 +331,9 @@ async function executeDelete() {
               </td>
             </tr>
             <tr v-if="!filteredItems.length">
-              <td colspan="7" class="py-6 text-center text-muted">Tidak ada jadwal untuk filter ini.</td>
+              <td colspan="7" class="py-6 text-center text-muted">
+                {{ items?.length ? 'Tidak ada jadwal yang cocok dengan filter atau pencarian.' : 'Belum ada jadwal.' }}
+              </td>
             </tr>
           </tbody>
         </table>

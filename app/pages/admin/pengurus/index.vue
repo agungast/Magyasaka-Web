@@ -30,11 +30,15 @@ const jabatanFilterOpts = [
 ]
 const sortJabatan = ref('tertinggi')
 const filterJabatan = ref('semua')
+const searchQuery = ref('')
 const jabatanKey = (value: string) =>
   /^pj\b|penanggung\s*jawab/i.test((value || '').trim()) ? 'pj' : (value || '').trim().toLowerCase()
 const filteredOfficers = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
   const list = (officers.value || []).filter((o: any) =>
-    filterJabatan.value === 'semua' || jabatanKey(o.jabatan) === jabatanKey(filterJabatan.value)
+    (filterJabatan.value === 'semua' || jabatanKey(o.jabatan) === jabatanKey(filterJabatan.value))
+    // Nama anggota, jabatan, mata kuliah PJ, dan periode.
+    && (!q || [o.member?.nama, o.jabatan, o.mata_kuliah, o.periode].some(v => String(v || '').toLowerCase().includes(q)))
   )
   // urutan 1 = Ketua (tertinggi); 0/kosong diletakkan paling bawah.
   const order = (o: any) => {
@@ -183,6 +187,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
         @click="sortJabatan = sortJabatan === 'tertinggi' ? 'terendah' : 'tertinggi'"
       />
       <USelect v-model="filterJabatan" :items="jabatanFilterOpts" size="sm" class="sm:w-48" aria-label="Filter jabatan" />
+      <UInput v-model="searchQuery" placeholder="Cari nama atau jabatan..." size="sm" class="sm:w-60" aria-label="Cari pengurus" />
       <p class="text-xs text-muted sm:ml-auto">{{ filteredOfficers.length }} pengurus</p>
     </div>
 
@@ -214,27 +219,33 @@ const memberOpts = computed(() => members.value?.map(m => ({
           </dl>
         </div>
         <p v-if="!filteredOfficers.length" class="py-6 text-center text-sm text-muted">
-          {{ officers?.length ? 'Tidak ada pengurus dengan jabatan tersebut.' : 'Belum ada pengurus.' }}
+          {{ officers?.length ? 'Tidak ada pengurus yang cocok dengan filter atau pencarian.' : 'Belum ada pengurus.' }}
         </p>
       </div>
 
       <!-- Desktop: tabel -->
       <div class="hidden overflow-x-auto md:block">
-        <table class="w-full text-sm">
+        <table class="w-full table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
-              <th class="text-left py-2">Urutan</th>
+              <th class="w-20 text-left py-2">Urutan</th>
               <th class="text-left py-2">Nama</th>
-              <th class="text-left py-2">Jabatan</th>
-              <th class="text-left py-2">Periode</th>
-              <th class="text-right py-2">Aksi</th>
+              <th class="w-64 text-left py-2 pr-2">Jabatan</th>
+              <th class="w-32 text-left py-2">Periode</th>
+              <th class="w-24 text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="o in filteredOfficers" :key="o.id" class="border-b border-default/50">
               <td class="py-2">{{ o.urutan }}</td>
-              <td class="py-2">{{ o.member?.nama }}</td>
-              <td class="py-2">{{ o.jabatan }}<span v-if="o.mata_kuliah" class="text-muted"> · {{ o.mata_kuliah }}</span></td>
+              <td class="py-2 pr-8">
+                <p class="truncate" :title="o.member?.nama">{{ o.member?.nama }}</p>
+              </td>
+              <td class="py-2 pr-2">
+                <p class="truncate" :title="o.mata_kuliah ? `${o.jabatan} · ${o.mata_kuliah}` : o.jabatan">
+                  {{ o.jabatan }}<span v-if="o.mata_kuliah" class="text-muted"> · {{ o.mata_kuliah }}</span>
+                </p>
+              </td>
               <td class="py-2 whitespace-nowrap">{{ o.periode }}</td>
               <td class="py-2 text-right whitespace-nowrap">
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(o)" />
@@ -243,7 +254,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
             </tr>
             <tr v-if="!filteredOfficers.length">
               <td colspan="5" class="py-6 text-center text-sm text-muted">
-                {{ officers?.length ? 'Tidak ada pengurus dengan jabatan tersebut.' : 'Belum ada pengurus.' }}
+                {{ officers?.length ? 'Tidak ada pengurus yang cocok dengan filter atau pencarian.' : 'Belum ada pengurus.' }}
               </td>
             </tr>
           </tbody>

@@ -42,7 +42,8 @@ const filteredAlbums = computed(() => {
     if (filterFeatured.value === 'ya' && !a.is_featured) return false
     if (filterFeatured.value === 'tidak' && a.is_featured) return false
     if (filterYear.value !== 'semua' && yearOf(a) !== filterYear.value) return false
-    if (q && !(a.nama || '').toLowerCase().includes(q)) return false
+    // Nama album adalah kunci utama; deskripsi ikut agar album lama tetap ketemu.
+    if (q && ![a.nama, a.deskripsi].some(v => String(v || '').toLowerCase().includes(q))) return false
     return true
   })
 
@@ -326,7 +327,7 @@ if (import.meta.client) {
       <USelect v-model="sortBy" :items="sortOpts" size="sm" class="sm:w-56" aria-label="Urutkan album" />
       <USelect v-model="filterFeatured" :items="featuredOpts" size="sm" class="sm:w-44" aria-label="Filter status unggulan" />
       <USelect v-model="filterYear" :items="yearOpts" size="sm" class="sm:w-36" aria-label="Filter tahun kegiatan" />
-      <UInput v-model="searchQuery" placeholder="Cari nama album..." size="sm" class="sm:w-56" aria-label="Cari nama album" />
+      <UInput v-model="searchQuery" placeholder="Cari nama atau deskripsi album..." size="sm" class="sm:w-60" aria-label="Cari album" />
       <p class="text-xs text-muted sm:ml-auto">{{ total }} album</p>
     </div>
 
@@ -378,7 +379,7 @@ if (import.meta.client) {
         />
       </UCard>
       <p v-if="!pagedAlbums.length" class="py-10 text-center text-sm text-muted">
-        {{ albums?.length ? 'Tidak ada album yang cocok dengan filter.' : 'Belum ada album.' }}
+        {{ albums?.length ? 'Tidak ada album yang cocok dengan filter atau pencarian.' : 'Belum ada album.' }}
       </p>
     </div>
 

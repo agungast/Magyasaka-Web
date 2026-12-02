@@ -1,17 +1,88 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useProjects } from '~/composables/useData'
+import { formatDateId } from '~/utils/date'
 // Fase 3: Katalog Proyek Kelas
 useSeoMeta({ title: 'Proyek Kelas - Magyasaka' })
 
 const { data: projects, error, refresh } = useProjects()
 
-const highlightedProjects = computed(() =>
-  projects.value?.filter((p: any) => p.is_highlighted) || []
-)
+const searchQuery = ref('')
+const filterKategori = ref('semua')
+const dateFrom = ref('')
+const dateTo = ref('')
+const page = ref(1)
+const itemsPerPage = 9
 
 const allProjects = computed(() => (projects.value || []))
+
+const highlightedProjects = computed(() =>
+  allProjects.value.filter((p: any) => p.is_highlighted)
+)
+
+// Sorotan sudah tampil di atas; jangan ulang proyek yang sama di daftar bawah.
+const otherProjects = computed(() => allProjects.value.filter((p: any) => !p.is_highlighted))
+
+const kategoriOptions = computed(() => {
+  const names = Array.from(new Set(allProjects.value.map((p: any) => p.kategori).filter(Boolean))) as string[]
+  names.sort((a, b) => a.localeCompare(b))
+  return [
+    { label: 'Semua kategori', value: 'semua' },
+    ...names.map(n => ({ label: n, value: n }))
+  ]
+})
+
+const hasFilter = computed(() =>
+  !!searchQuery.value.trim()
+  || filterKategori.value !== 'semua'
+  || !!dateFrom.value
+  || !!dateTo.value
+)
+
+const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '')
+
+const filteredProjects = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const from = dateOnly(dateFrom.value)
+  const to = dateOnly(dateTo.value)
+  return allProjects.value.filter((p: any) => {
+    if (filterKategori.value !== 'semua' && p.kategori !== filterKategori.value) return false
+    if (q) {
+      const haystack = [
+        p.nama,
+        p.deskripsi,
+        ...(Array.isArray(p.teknologi) ? p.teknologi : []),
+        ...(Array.isArray(p.anggota) ? p.anggota : [])
+      ].join(' ').toLowerCase()
+      if (!haystack.includes(q)) return false
+    }
+    if (!from && !to) return true
+    const d = dateOnly(p.tanggal_selesai)
+    if (!d) return false
+    return (!from || d >= from) && (!to || d <= to)
+  })
+})
+
+// Tanpa filter: sorotan tampil terpisah, sisanya dipaginasi.
+// Dengan filter: semua hasil masuk satu grid agar tidak ada proyek ganda.
+const visibleProjects = computed(() => hasFilter.value ? filteredProjects.value : otherProjects.value)
+const visibleCount = computed(() => visibleProjects.value.length)
+const pagedProjects = computed(() => {
+  const start = (page.value - 1) * itemsPerPage
+  return visibleProjects.value.slice(start, start + itemsPerPage)
+})
+
+watch([searchQuery, filterKategori, dateFrom, dateTo], () => {
+  page.value = 1
+})
+
+function resetFilters() {
+  searchQuery.value = ''
+  filterKategori.value = 'semua'
+  dateFrom.value = ''
+  dateTo.value = ''
+}
 
 const kategoriColors: Record<string, string> = {
   IoT: '#10b981',
@@ -36,8 +107,42 @@ const kategoriColors: Record<string, string> = {
     <DataError v-if="error" @retry="refresh()" />
 
     <template v-else>
-    <!-- Sorotan Terbaik -->
-    <section v-if="highlightedProjects.length > 0" class="mb-12">
+    <!-- Pencarian & filter -->
+    <div class="flex flex-col md:flex-row md:items-end gap-3 mb-8">
+      <UInput
+        v-model="searchQuery"
+        icon="i-lucide-search"
+        placeholder="Cari nama, teknologi, atau anggota..."
+        class="flex-1"
+        aria-label="Cari proyek"
+      />
+      <USelect
+        v-model="filterKategori"
+        :items="kategoriOptions"
+        class="md:w-48"
+        aria-label="Filter kategori"
+      />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="block text-xs text-muted mb-1">Selesai dari</span>
+          <UInput v-model="dateFrom" type="date" class="w-full md:w-40" aria-label="Tanggal selesai dari" />
+        </div>
+        <div>
+          <span class="block text-xs text-muted mb-1">Sampai</span>
+          <UInput v-model="dateTo" type="date" class="w-full md:w-40" aria-label="Tanggal selesai sampai" />
+        </div>
+      </div>
+      <UButton
+        v-if="hasFilter"
+        label="Reset"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        @click="resetFilters"
+      />
+    </div>
+
+    <!-- Sorotan Terbaik: hanya tanpa filter -->
+    <section v-if="!hasFilter && highlightedProjects.length > 0" class="mb-12">
       <div class="flex items-center gap-2 mb-6">
         <UIcon name="i-lucide-trophy" class="text-amber-500 text-xl" />
         <h2 class="text-lg font-semibold">Sorotan Terbaik</h2>
@@ -81,20 +186,25 @@ const kategoriColors: Record<string, string> = {
               <UIcon name="i-lucide-users" />
               <span>{{ project.anggota?.join(', ') }}</span>
             </div>
+            <div v-if="project.tanggal_selesai" class="flex items-center gap-1 text-xs text-muted mt-1">
+              <UIcon name="i-lucide-calendar-check" />
+              <span>Selesai: {{ formatDateId(project.tanggal_selesai) }}</span>
+            </div>
           </UCard>
         </NuxtLink>
       </div>
     </section>
 
     <!-- Semua Proyek -->
-    <section>
+    <section v-if="visibleCount > 0">
       <div class="flex items-center gap-2 mb-6">
         <UIcon name="i-lucide-grid-3x3" class="text-primary text-xl" />
-        <h2 class="text-lg font-semibold">Semua Proyek</h2>
+        <h2 class="text-lg font-semibold">{{ hasFilter ? 'Hasil Pencarian' : 'Semua Proyek' }}</h2>
+        <span v-if="hasFilter" class="text-xs text-muted">{{ visibleCount }} hasil</span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <NuxtLink
-          v-for="project in allProjects"
+          v-for="project in pagedProjects"
           :key="project.id"
           :to="`/proyek/${project.id}`"
           class="group"
@@ -128,6 +238,10 @@ const kategoriColors: Record<string, string> = {
             </div>
             <h3 class="font-semibold text-sm group-hover:text-primary transition-colors mb-1">{{ project.nama }}</h3>
             <p class="text-xs text-muted line-clamp-2 mb-2">{{ project.deskripsi }}</p>
+            <div v-if="project.tanggal_selesai" class="flex items-center gap-1 text-xs text-muted mb-2">
+              <UIcon name="i-lucide-calendar-check" />
+              <span>Selesai: {{ formatDateId(project.tanggal_selesai) }}</span>
+            </div>
             <div class="flex flex-wrap gap-1">
               <UBadge
                 v-for="tech in (project.teknologi || []).slice(0, 3)"
@@ -146,9 +260,28 @@ const kategoriColors: Record<string, string> = {
           </UCard>
         </NuxtLink>
       </div>
+      <div v-if="visibleCount > itemsPerPage" class="flex justify-center mt-8">
+        <UPagination
+          v-model:page="page"
+          :total="visibleCount"
+          :items-per-page="itemsPerPage"
+        />
+      </div>
     </section>
 
-    <div v-if="allProjects.length === 0" class="text-center py-16">
+    <div v-if="hasFilter && visibleCount === 0" class="text-center py-16">
+      <UIcon name="i-lucide-search-x" class="text-5xl text-muted mb-3" />
+      <h3 class="font-semibold text-lg mb-1">Tidak ada proyek yang cocok</h3>
+      <p class="text-muted text-sm mb-4">Coba kata kunci atau filter lain.</p>
+      <UButton
+        label="Reset Filter"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        @click="resetFilters"
+      />
+    </div>
+
+    <div v-else-if="allProjects.length === 0" class="text-center py-16">
       <UIcon name="i-lucide-package-open" class="text-5xl text-muted mb-3" />
       <h3 class="font-semibold text-lg mb-1">Belum ada proyek</h3>
       <p class="text-muted text-sm">Proyek kelas akan ditampilkan di sini</p>

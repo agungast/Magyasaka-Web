@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { isHeicFile, isVideoFile, isVideoUrl, mediaFilename, videoExt } from '../useGalleryUpload'
+import {
+  isHeicFile,
+  isVideoFile,
+  isVideoUrl,
+  jpegFilename,
+  mediaFilename,
+  safeFilename,
+  videoExt,
+  zipPhotos
+} from '../useGalleryUpload'
 
 function file(name: string, type = ''): File {
   return new File([''], name, { type })
@@ -42,5 +51,31 @@ describe('mediaFilename', () => {
 
   it('fallback ke jpg tanpa ekstensi', () => {
     expect(mediaFilename('https://x/storage/file', 'album')).toBe('album.jpg')
+  })
+})
+
+describe('jpegFilename', () => {
+  it('selalu berakhiran .jpg dan membersihkan nama dasar', () => {
+    expect(jpegFilename('Album/Ulang 2024-1')).toBe('Album-Ulang 2024-1.jpg')
+    expect(jpegFilename('   ')).toBe('media.jpg')
+  })
+})
+
+describe('safeFilename', () => {
+  it('mengganti karakter terlarang dan memakai fallback', () => {
+    expect(safeFilename('a:b*c?"d|e')).toBe('a-b-c-d-e')
+    expect(safeFilename('')).toBe('media')
+  })
+})
+
+describe('zipPhotos', () => {
+  it('membuat arsip ZIP berisi blob yang diberikan', async () => {
+    const zip = await zipPhotos([
+      { name: '01-foto.jpg', blob: new Blob([new Uint8Array([1, 2, 3])]) },
+      { name: '02-foto.jpg', blob: new Blob([new Uint8Array([4, 5])]) }
+    ])
+    const bytes = new Uint8Array(await zip.arrayBuffer())
+    expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04])
+    expect(zip.size).toBeGreaterThan(5)
   })
 })

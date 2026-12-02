@@ -39,10 +39,13 @@ export function videoExt(file: File): string {
 
 // Unduh media lintas-origin lewat blob: atribut `download` diabaikan browser
 // untuk URL beda origin (Supabase Storage), jadi file harus di-fetch dulu.
-export async function downloadMedia(url: string, filename: string): Promise<void> {
+export async function fetchMediaBlob(url: string): Promise<Blob> {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Unduhan gagal (HTTP ${res.status})`)
-  const blob = await res.blob()
+  return await res.blob()
+}
+
+export function saveBlob(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = objectUrl
@@ -54,12 +57,78 @@ export async function downloadMedia(url: string, filename: string): Promise<void
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
 }
 
+export async function downloadMedia(url: string, filename: string): Promise<void> {
+  saveBlob(await fetchMediaBlob(url), filename)
+}
+
+// Nama file aman untuk semua OS.
+export function safeFilename(base: string): string {
+  return base.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'media'
+}
+
 // Nama file unduhan: gabungan nama dasar + ekstensi asli dari URL storage.
 export function mediaFilename(url: string, base: string): string {
   const clean = url.split('?')[0]!.split('#')[0]!
   const ext = /\.(\w{2,5})$/.exec(clean)?.[1]?.toLowerCase() || 'jpg'
-  const safe = base.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'media'
-  return `${safe}.${ext}`
+  return `${safeFilename(base)}.${ext}`
+}
+
+// Foto disimpan sebagai WebP agar web ringan; saat diunduh dikonversi ke JPEG
+// supaya langsung terbuka di galeri HP, Photos, dan Windows.
+export function jpegFilename(base: string): string {
+  return `${safeFilename(base)}.jpg`
+}
+
+// Konversi blob gambar apa pun (termasuk WebP) ke JPEG berlatar putih. Latar
+// putih mencegah area transparan menjadi hitam di JPEG.
+export async function imageToJpeg(blob: Blob, quality = 0.92): Promise<Blob> {
+  const draw = async (source: CanvasImageSource, width: number, height: number): Promise<Blob> => {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas 2D tidak tersedia di browser ini')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(source, 0, 0)
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        b => (b ? resolve(b) : reject(new Error('Gagal mengonversi ke JPEG'))),
+        'image/jpeg',
+        quality
+      )
+    })
+  }
+
+  try {
+    const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' })
+    try {
+      return await draw(bitmap, bitmap.width, bitmap.height)
+    } finally {
+      bitmap.close?.()
+    }
+  } catch {
+    // Mundur: decode <img> untuk browser lama.
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image()
+        i.onload = () => resolve(i)
+        i.onerror = () => reject(new Error('Gagal memuat gambar'))
+        i.src = objectUrl
+      })
+      return await draw(img, img.naturalWidth, img.naturalHeight)
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }
+}
+
+// Kemas foto (sudah JPEG) menjadi satu ZIP. client-zip diimpor dinamis karena
+// hanya dibutuhkan saat tombol unduh album diklik.
+export async function zipPhotos(files: { name: string; blob: Blob }[]): Promise<Blob> {
+  const { downloadZip } = await import('client-zip')
+  return await downloadZip(files.map(f => ({ name: f.name, input: f.blob }))).blob()
 }
 
 // Kompres File gambar menjadi Blob WebP. Sisi terpanjang diskalakan ke maxDim

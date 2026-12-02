@@ -121,11 +121,12 @@ function coverOf(album: any) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <span class="block text-xs text-muted mb-1">Dari</span>
-          <UInput v-model="dateFrom" type="date" class="w-full md:w-40" aria-label="Dari tanggal" />
+          <!-- Kalender bertema, sama dengan field tanggal di admin. -->
+          <DateTimeField v-model="dateFrom" date-only placeholder="Pilih tanggal" aria-label="Dari tanggal" />
         </div>
         <div>
           <span class="block text-xs text-muted mb-1">Sampai</span>
-          <UInput v-model="dateTo" type="date" class="w-full md:w-40" aria-label="Sampai tanggal" />
+          <DateTimeField v-model="dateTo" date-only placeholder="Pilih tanggal" aria-label="Sampai tanggal" />
         </div>
       </div>
       <UButton

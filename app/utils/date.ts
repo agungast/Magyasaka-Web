@@ -49,6 +49,20 @@ export function formatDateTime(dateStr: string | null | undefined): string {
   })
 }
 
+// Tanggal saja (kolom DATE), mis. "12 Des 2025". Dibaca sebagai UTC agar
+// tanggal tidak bergeser antara server dan browser.
+export function formatDateId(value: string | null | undefined): string {
+  if (!value) return ''
+  const d = new Date(`${String(value).slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  })
+}
+
 // Label + warna badge tenggat. Satu sumber agar badge di Beranda dan halaman
 // Tugas tidak pernah berbeda.
 export function deadlineInfo(

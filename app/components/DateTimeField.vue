@@ -7,11 +7,13 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   dateOnly?: boolean
   defaultTime?: string
+  ariaLabel?: string
 }>(), {
   modelValue: '',
   placeholder: 'Pilih tanggal & waktu',
   dateOnly: false,
-  defaultTime: '00:00'
+  defaultTime: '00:00',
+  ariaLabel: undefined
 })
 
 const emit = defineEmits<{
@@ -124,7 +126,7 @@ watch(() => props.modelValue, (v) => {
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start', sideOffset: 6, collisionPadding: 12 }">
     <!-- Trigger: styled like the form's other inputs -->
-    <button type="button" class="group w-full flex items-center gap-2 rounded-xl border border-default bg-elevated px-3 py-2 text-left text-sm shadow-sm transition-colors hover:border-accented focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20">
+    <button type="button" :aria-label="ariaLabel" class="group w-full flex items-center gap-2 rounded-xl border border-default bg-elevated px-3 py-2 text-left text-sm shadow-sm transition-colors hover:border-accented focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20">
       <UIcon name="i-lucide-calendar" class="text-primary shrink-0" />
       <span class="flex-1 min-w-0 truncate" :class="hasValue ? 'text-default font-medium' : 'text-muted'">
         {{ hasValue ? preview : placeholder }}

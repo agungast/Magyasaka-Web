@@ -152,7 +152,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Sprint 4 — Galeri
 
-> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Unduhan nyata (satu foto & semua foto) dan CORS bucket Supabase masih perlu diuji di browser saat QA.
+> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Unduhan nyata (foto JPG & ZIP album), CORS bucket Supabase, dan ekstraksi ZIP di HP masih perlu diuji di browser saat QA.
 
 **Tujuan:** album mudah dicari, difilter berdasarkan tanggal, dipaginasi, dan fotonya bisa diunduh.
 
@@ -173,13 +173,12 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
     - Dengan filter/search aktif: sembunyikan section `Album Pilihan`, tampilkan semua hasil dalam satu grid terpaginasi agar tidak ada duplikasi.
 - [x] **Download foto per album** (`app/pages/galeri/[id].vue`)
   - Tambahkan tombol `Unduh` pada lightbox untuk foto aktif.
-  - Tambahkan tombol `Unduh semua foto` di header album.
-  - Implementasi tanpa dependensi baru:
-    - `fetch(url)` → `blob` → `URL.createObjectURL` → anchor `download`.
-    - Lewati video (atau beri nama file sesuai ekstensi).
-    - Unduh berurutan dengan jeda kecil agar browser tidak memblokir.
+  - Tambahkan tombol `Unduh semua (ZIP)` di header album.
+  - Foto di storage tetap WebP (web ringan), tetapi **dikonversi ke JPEG saat diunduh** (`imageToJpeg`, canvas berlatar putih) agar langsung terbuka di galeri HP, Photos, dan Windows.
+  - Unduhan satu foto: `fetch` → blob WebP → JPEG → `URL.createObjectURL` → anchor `download`.
+  - Unduhan album: semua foto dikonversi berurutan, lalu dikemas menjadi satu ZIP (`client-zip`, diimpor dinamis) berisi JPEG. Video dilewati.
+  - Progres ditampilkan saat konversi/pengemasan; foto yang gagal dilewati dan dilaporkan.
   - Catatan: `download` attribute tidak bekerja untuk URL cross-origin, jadi wajib lewat `fetch` + blob.
-  - Opsional (butuh persetujuan): tambah `jszip` agar semua foto menjadi satu file ZIP. Jika tidak disetujui, gunakan unduhan berurutan.
   - Pastikan bucket Supabase mengizinkan GET publik/CORS.
 - [x] **Empty state**
   - "Tidak ada album yang cocok" + tombol reset filter.
@@ -188,28 +187,30 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 - `app/pages/galeri/index.vue`
 - `app/pages/galeri/[id].vue`
-- `app/composables/useGalleryUpload.ts` (helper unduh)
-- `app/composables/__tests__/upload.spec.ts` (tes `mediaFilename`)
-- `package.json` (hanya jika ZIP disetujui)
+- `app/composables/useGalleryUpload.ts` (helper unduh, konversi JPEG, ZIP)
+- `app/composables/__tests__/upload.spec.ts` (tes `mediaFilename`, `jpegFilename`, `safeFilename`, `zipPhotos`)
+- `package.json` (`client-zip`)
 
 ### Acceptance criteria
 
 - [x] Search album bekerja.
 - [x] Date range memfilter album dengan benar, termasuk batas tanggal.
 - [x] Pagination bekerja dan tidak menduplikasi album unggulan.
-- [x] Foto bisa diunduh satu per satu.
-- [x] `Unduh semua foto` mengunduh semua foto album (bukan video); ZIP tidak dipakai.
+- [x] Foto bisa diunduh satu per satu sebagai JPG.
+- [x] `Unduh semua (ZIP)` menghasilkan satu ZIP berisi JPG semua foto album (video dilewati).
 - [x] Tidak ada error CORS saat unduh.
 
 ---
 
 ## Sprint 5 — Proyek Kelas
 
+> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Migrasi `tanggal_selesai` harus dijalankan di Supabase sebelum deploy; filter/pagination dengan data nyata masih perlu diuji di browser saat QA.
+
 **Tujuan:** proyek punya tanggal selesai, bisa dicari, difilter kategori dan tanggal, serta dipaginasi.
 
 ### Task
 
-- [ ] **Migrasi database**
+- [x] **Migrasi database**
   - Buat `supabase/migration_project_tanggal_selesai.sql`:
     ```sql
     ALTER TABLE public.projects
@@ -217,30 +218,30 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
     ```
   - Jalankan di Supabase sebelum deploy frontend.
   - Data lama boleh `NULL`; jangan diisi otomatis dari `created_at` karena itu bukan tanggal selesai.
-- [ ] **Update tipe database** (`app/types/database.ts`)
+- [x] **Update tipe database** (`app/types/database.ts`)
   - Tambahkan `tanggal_selesai?: string | null` pada `projects.Row`, `Insert`, dan `Update`.
-- [ ] **Admin proyek** (`app/pages/admin/proyek/index.vue`)
+- [x] **Admin proyek** (`app/pages/admin/proyek/index.vue`)
   - Tambahkan field `Tanggal Selesai` (`UInput type="date"`).
   - Isi otomatis saat edit.
   - Kirim `tanggal_selesai: form.tanggal_selesai || null` pada payload.
   - Tambahkan kolom tanggal selesai di tabel admin (opsional, disarankan).
-- [ ] **Tampilkan tanggal selesai**
+- [x] **Tampilkan tanggal selesai**
   - Di kartu proyek: `Selesai: 12 Des 2025` dengan icon kalender.
   - Di halaman detail `app/pages/proyek/[id].vue`: tampilkan tanggal selesai di area metadata.
   - Jika null: sembunyikan, jangan tampilkan "Invalid Date".
-- [ ] **Search bar**
+- [x] **Search bar**
   - Cari di `nama`, `deskripsi`, `teknologi`, dan `anggota`.
-- [ ] **Filter kategori**
+- [x] **Filter kategori**
   - `USelect` dengan opsi dinamis dari data + `Semua kategori`.
   - Urutkan opsi secara alfabetis.
-- [ ] **Filter date range**
+- [x] **Filter date range**
   - Berdasarkan `tanggal_selesai`.
   - Proyek tanpa tanggal selesai tidak muncul saat filter tanggal aktif.
-- [ ] **Pagination**
+- [x] **Pagination**
   - `itemsPerPage = 9`.
   - Reset ke halaman 1 saat filter/search berubah.
   - Saat filter aktif: sembunyikan section `Sorotan Terbaik` dan tampilkan semua hasil dalam satu grid terpaginasi.
-- [ ] **Empty state**
+- [x] **Empty state**
   - "Tidak ada proyek yang cocok" + tombol reset filter.
 
 ### File yang disentuh
@@ -250,15 +251,17 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 - `app/pages/admin/proyek/index.vue`
 - `app/pages/proyek/index.vue`
 - `app/pages/proyek/[id].vue`
+- `app/utils/date.ts` (`formatDateId`)
+- `app/utils/__tests__/date.spec.ts`
 
 ### Acceptance criteria
 
-- [ ] Kolom `tanggal_selesai` ada di database dan tipe TypeScript.
-- [ ] Admin bisa mengisi dan mengedit tanggal selesai.
-- [ ] Tanggal selesai tampil di kartu dan detail proyek.
-- [ ] Search, filter kategori, dan date range bisa dikombinasikan.
-- [ ] Pagination bekerja dan tidak menduplikasi proyek unggulan.
-- [ ] Proyek lama tanpa tanggal selesai tidak error.
+- [x] Kolom `tanggal_selesai` ada di database dan tipe TypeScript.
+- [x] Admin bisa mengisi dan mengedit tanggal selesai.
+- [x] Tanggal selesai tampil di kartu dan detail proyek.
+- [x] Search, filter kategori, dan date range bisa dikombinasikan.
+- [x] Pagination bekerja dan tidak menduplikasi proyek unggulan.
+- [x] Proyek lama tanpa tanggal selesai tidak error.
 
 ---
 
@@ -276,7 +279,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
   - [ ] Header: login, logout, refresh, buka menu mobile.
   - [ ] Anggota: NIM penuh, sort naik/turun, search + sort.
   - [ ] Tugas: status `Akan datang`/`Terlewat`/`Tanpa tenggat`/`Semua`, search, pagination, ruangan ujian.
-  - [ ] Galeri: search, date range, pagination, download satu foto, download semua.
+  - [ ] Galeri: search, date range, pagination, unduh satu foto (JPG), unduh album (ZIP berisi JPG), ekstrak ZIP di HP.
   - [ ] Proyek: tanggal selesai, search, kategori, date range, pagination.
 - [ ] Uji responsive di 360px, 768px, dan 1280px.
 - [ ] Uji dark mode dan light mode.
@@ -298,7 +301,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 2. **Search tetap memakai Fuse.js** untuk pencarian global. Search per halaman memakai filter string sederhana.
 3. **Date range** memakai `tanggal_kegiatan` untuk galeri dan `tanggal_selesai` untuk proyek.
 4. **NIM ditampilkan penuh** sesuai permintaan. Ini mengurangi privasi data anggota; pastikan sudah disetujui pengurus.
-5. **Download galeri** diimplementasikan tanpa dependensi baru terlebih dahulu. ZIP hanya jika disetujui.
+5. **Download galeri** memakai `client-zip` (disetujui): satu album menjadi ZIP berisi JPEG hasil konversi saat unduh, agar tidak diblokir browser mobile dan bisa dibuka di galeri bawaan.
 6. **Tidak ada perubahan auth** selain indikator visual di header.
 7. **Filter aktif menyembunyikan section unggulan** di Galeri dan Proyek untuk mencegah duplikasi dan pagination yang membingungkan.
 
@@ -308,7 +311,8 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 |--------|--------|----------|
 | NIM publik | Privasi anggota | Konfirmasi pengurus; mudah dikembalikan jika perlu |
 | Proyek lama tanpa `tanggal_selesai` | Filter tanggal kosong | Tampilkan "Belum diisi"; admin melengkapi data |
-| Browser memblokir multi-download | Unduh album gagal sebagian | Jeda antar unduhan; opsi ZIP jika disetujui |
+| Browser memblokir multi-download | Unduh album gagal sebagian | Satu album dikemas jadi ZIP berisi JPEG |
+| Memori HP saat mengonversi album besar | Proses lambat/terhenti | Konversi berurutan + progres; foto gagal dilewati dan dilaporkan |
 | Status login flicker saat SSR | Header berkedip | Uji hydration; gunakan state `useSupabaseUser()` |
 | Filter + section unggulan | Duplikasi data | Sembunyikan section unggulan saat filter aktif |
 

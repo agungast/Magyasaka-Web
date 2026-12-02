@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { useSeoMeta } from '#app'
 import { useAlbum } from '~/composables/useData'
-import { downloadMedia, isVideoUrl, mediaFilename } from '~/composables/useGalleryUpload'
+import {
+  fetchMediaBlob,
+  imageToJpeg,
+  isVideoUrl,
+  jpegFilename,
+  safeFilename,
+  saveBlob,
+  zipPhotos
+} from '~/composables/useGalleryUpload'
 // Fase 3: Detail Album + Lightbox
 const route = useRoute()
 const albumId = route.params.id as string
@@ -43,10 +51,11 @@ function prevPhoto() {
   }
 }
 
-// Unduhan: hanya foto (video dilewati). `download` attribute tidak berlaku
-// untuk URL cross-origin, jadi file diambil lewat fetch + blob.
+// Unduhan: hanya foto (video dilewati). Foto WebP di storage dikonversi ke
+// JPEG saat diunduh agar bisa dibuka di galeri bawaan perangkat.
 const downloading = ref(false)
 const downloadError = ref('')
+const zipProgress = ref('')
 
 const images = computed(() =>
   (album.value?.photos || []).filter((p: any) => p.url && !isVideoUrl(p.url))
@@ -57,10 +66,20 @@ const canDownloadCurrent = computed(() =>
   !!currentPhoto.value?.url && !isVideoUrl(currentPhoto.value.url)
 )
 
+const photoPage = ref(1)
+const photosPerPage = 24
+const photoCount = computed(() => album.value?.photos?.length || 0)
+const pagedPhotos = computed(() => {
+  const start = (photoPage.value - 1) * photosPerPage
+  return (album.value?.photos || []).slice(start, start + photosPerPage)
+})
+watch(() => album.value?.id, () => { photoPage.value = 1 })
+
 async function downloadPhoto(photo: any, index: number) {
   try {
     downloadError.value = ''
-    await downloadMedia(photo.url, mediaFilename(photo.url, `${album.value?.nama || 'album'}-${index + 1}`))
+    const blob = await imageToJpeg(await fetchMediaBlob(photo.url))
+    saveBlob(blob, jpegFilename(`${album.value?.nama || 'album'}-${index + 1}`))
   } catch {
     downloadError.value = 'Foto gagal diunduh. Coba lagi.'
   }
@@ -72,21 +91,37 @@ function downloadCurrent() {
   downloadPhoto(photo, lightboxIndex.value)
 }
 
+// Satu album dikemas jadi satu ZIP berisi JPEG; jauh lebih andal di mobile
+// daripada memicu banyak unduhan berurutan yang diblokir browser.
 async function downloadAll() {
   if (!album.value || downloading.value) return
   downloading.value = true
   downloadError.value = ''
+  const list = images.value
+  let failed = 0
   try {
-    const list = images.value
+    const files: { name: string; blob: Blob }[] = []
     for (let i = 0; i < list.length; i++) {
-      await downloadMedia(list[i]!.url, mediaFilename(list[i]!.url, `${album.value.nama}-${i + 1}`))
-      // Jeda kecil agar browser tidak memblokir unduhan beruntun.
-      await new Promise(resolve => setTimeout(resolve, 300))
+      zipProgress.value = `Mengonversi foto ${i + 1}/${list.length}…`
+      try {
+        const jpeg = await imageToJpeg(await fetchMediaBlob(list[i]!.url))
+        files.push({
+          name: jpegFilename(`${album.value.nama}-${String(i + 1).padStart(2, '0')}`),
+          blob: jpeg
+        })
+      } catch {
+        failed++
+      }
     }
+    if (!files.length) throw new Error('Tidak ada foto yang bisa diunduh')
+    zipProgress.value = `Mengemas ${files.length} foto…`
+    saveBlob(await zipPhotos(files), `${safeFilename(album.value.nama)}.zip`)
+    if (failed) downloadError.value = `${failed} foto gagal diunduh dan tidak masuk ZIP.`
   } catch {
-    downloadError.value = 'Sebagian foto gagal diunduh. Periksa koneksi lalu coba lagi.'
+    downloadError.value = 'Gagal membuat ZIP. Periksa koneksi lalu coba lagi.'
   } finally {
     downloading.value = false
+    zipProgress.value = ''
   }
 }
 
@@ -142,13 +177,14 @@ if (import.meta.client) {
       </div>
       <div v-if="images.length" class="mt-4">
         <UButton
-          label="Unduh semua foto"
-          icon="i-lucide-download"
+          :label="downloading ? 'Menyiapkan ZIP…' : 'Unduh semua (ZIP)'"
+          icon="i-lucide-file-archive"
           variant="outline"
           size="sm"
           :loading="downloading"
           @click="downloadAll"
         />
+        <p v-if="zipProgress" class="text-muted text-xs mt-2">{{ zipProgress }}</p>
         <p v-if="downloadError" class="text-error text-xs mt-2">{{ downloadError }}</p>
       </div>
     </div>
@@ -160,12 +196,12 @@ if (import.meta.client) {
       <USkeleton v-for="i in 8" :key="i" class="aspect-square rounded-lg" />
     </div>
 
-    <div v-else-if="album?.photos?.length" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div v-else-if="pagedPhotos.length" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       <button
-        v-for="(photo, index) in album.photos"
+        v-for="(photo, index) in pagedPhotos"
         :key="photo.id"
         class="aspect-square rounded-lg overflow-hidden cursor-pointer group relative"
-        @click="openLightbox(index)"
+        @click="openLightbox((photoPage - 1) * photosPerPage + index)"
       >
         <Plate ratio="h-full w-full">
           <div v-if="photo.url" class="w-full h-full">
@@ -182,7 +218,15 @@ if (import.meta.client) {
       </button>
     </div>
 
-    <div v-else class="text-center py-16">
+    <div v-if="photoCount > photosPerPage" class="flex justify-center mt-6">
+      <UPagination
+        v-model:page="photoPage"
+        :total="photoCount"
+        :items-per-page="photosPerPage"
+      />
+    </div>
+
+    <div v-if="!loading && !!album && photoCount === 0" class="text-center py-16">
       <UIcon name="i-lucide-image-off" class="text-5xl text-muted mb-3" />
       <h3 class="font-semibold text-lg mb-1">Belum ada foto</h3>
       <p class="text-muted text-sm">Foto akan ditambahkan oleh pengurus</p>

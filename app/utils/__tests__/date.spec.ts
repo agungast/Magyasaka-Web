@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysUntil, deadlineInfo, effectiveDate, formatDateTime, isPastDue } from '../date'
+import { daysUntil, deadlineInfo, effectiveDate, formatDateId, formatDateTime, isPastDue } from '../date'
 
 // 19 Nov 2026, 19:00 waktu lokal — sengaja "sore" supaya tenggat hari ini
 // tidak bisa lolos hanya karena selisihnya kurang dari sehari.
@@ -60,5 +60,17 @@ describe('formatDateTime', () => {
     expect(formatDateTime('2026-11-20T07:00:00Z')).toBe('20 Nov 2026, 14.00')
     expect(formatDateTime('2026-11-20T17:00:00Z')).toBe('21 Nov 2026, 00.00')
     expect(formatDateTime(null)).toBe('-')
+  })
+})
+
+describe('formatDateId', () => {
+  it('memformat tanggal DATE tanpa pergeseran zona waktu', () => {
+    expect(formatDateId('2025-12-12')).toBe('12 Des 2025')
+    expect(formatDateId('2025-12-12T23:00:00Z')).toBe('12 Des 2025')
+  })
+
+  it('kosong atau tidak valid menghasilkan string kosong', () => {
+    expect(formatDateId(null)).toBe('')
+    expect(formatDateId('bukan-tanggal')).toBe('')
   })
 })

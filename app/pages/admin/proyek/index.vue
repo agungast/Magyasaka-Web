@@ -11,11 +11,68 @@ const { data: items, refresh } = useAsyncData('admin-projects', async () => {
   return (data || []) as any[]
 })
 
-const { page, itemsPerPage, total, pagedItems } = usePagination(items)
+const sortBy = ref('added-desc')
+const filterKategori = ref('semua')
+const filterHighlighted = ref('semua')
+const searchQuery = ref('')
+
+const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].map(k => ({ label: k, value: k }))
+const sortOpts = [
+  { label: 'Terbaru Ditambahkan', value: 'added-desc' },
+  { label: 'Terlama Ditambahkan', value: 'added-asc' },
+  { label: 'Nama A–Z', value: 'nama-asc' },
+  { label: 'Tanggal Selesai Terbaru', value: 'selesai-desc' },
+  { label: 'Tanggal Selesai Terlama', value: 'selesai-asc' }
+]
+const kategoriFilterOpts = [
+  { label: 'Semua Kategori', value: 'semua' },
+  ...kategoriOpts
+]
+const highlightedOpts = [
+  { label: 'Semua Status', value: 'semua' },
+  { label: 'Unggulan: Ya', value: 'ya' },
+  { label: 'Unggulan: Tidak', value: 'tidak' }
+]
+
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  // teknologi/anggota bisa berupa array; disatukan supaya ikut tercari.
+  const text = (v: any) => (Array.isArray(v) ? v.join(' ') : String(v || '')).toLowerCase()
+  const list = (items.value || []).filter((p: any) => {
+    if (filterKategori.value !== 'semua' && p.kategori !== filterKategori.value) return false
+    if (filterHighlighted.value !== 'semua' && (p.is_highlighted ? 'ya' : 'tidak') !== filterHighlighted.value) return false
+    if (q && ![p.nama, p.deskripsi, p.detail, p.teknologi, p.anggota].some(v => text(v).includes(q))) return false
+    return true
+  })
+
+  const time = (value: any) => {
+    const t = value ? new Date(value).getTime() : Number.NaN
+    return Number.isNaN(t) ? null : t
+  }
+  const byTime = (a: any, b: any, field: string, dir: 1 | -1) => {
+    const ta = time(a[field])
+    const tb = time(b[field])
+    if (ta === tb) return 0
+    if (ta === null) return 1
+    if (tb === null) return -1
+    return dir * (ta - tb)
+  }
+
+  switch (sortBy.value) {
+    case 'added-asc': return list.sort((a, b) => byTime(a, b, 'created_at', 1))
+    case 'nama-asc': return list.sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { sensitivity: 'base' }))
+    case 'selesai-desc': return list.sort((a, b) => byTime(a, b, 'tanggal_selesai', -1))
+    case 'selesai-asc': return list.sort((a, b) => byTime(a, b, 'tanggal_selesai', 1))
+    default: return list.sort((a, b) => byTime(a, b, 'created_at', -1))
+  }
+})
+
+const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
+watch([sortBy, filterKategori, filterHighlighted, searchQuery], () => { page.value = 1 })
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
-const form = ref({ nama: '', deskripsi: '', detail: '', thumbnail_url: '', screenshots: [] as string[], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: '', is_highlighted: false, kategori: 'akademik' })
+const form = ref({ nama: '', deskripsi: '', detail: '', thumbnail_url: '', screenshots: [] as string[], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: '', is_highlighted: false, kategori: 'akademik', tanggal_selesai: '' })
 const loading = ref(false)
 // URL media lama dihapus dari storage hanya setelah update berhasil.
 const oldMediaUrls = ref<string[]>([])
@@ -23,7 +80,7 @@ const oldMediaUrls = ref<string[]>([])
 function openCreate() {
   editing.value = null
   oldMediaUrls.value = []
-  form.value = { nama: '', deskripsi: '', detail: '', thumbnail_url: '', screenshots: [], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: '', is_highlighted: false, kategori: 'akademik' }
+  form.value = { nama: '', deskripsi: '', detail: '', thumbnail_url: '', screenshots: [], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: '', is_highlighted: false, kategori: 'akademik', tanggal_selesai: '' }
   modalOpen.value = true
 }
 
@@ -42,7 +99,8 @@ function openEdit(p: any) {
     teknologi: Array.isArray(p.teknologi) ? p.teknologi.join(', ') : p.teknologi || '',
     anggota: Array.isArray(p.anggota) ? p.anggota.join(', ') : p.anggota || '',
     is_highlighted: p.is_highlighted,
-    kategori: p.kategori
+    kategori: p.kategori,
+    tanggal_selesai: p.tanggal_selesai || ''
   }
   modalOpen.value = true
 }
@@ -62,7 +120,8 @@ async function save() {
       teknologi: form.value.teknologi ? form.value.teknologi.split(',').map((s: string) => s.trim()).filter(Boolean) : [],
       anggota: form.value.anggota ? form.value.anggota.split(',').map((s: string) => s.trim()).filter(Boolean) : [],
       is_highlighted: form.value.is_highlighted,
-      kategori: form.value.kategori
+      kategori: form.value.kategori,
+      tanggal_selesai: form.value.tanggal_selesai || null
     }
     if (editing.value) {
       const { error } = await client.from('projects').update(payload).eq('id', editing.value.id)
@@ -182,8 +241,6 @@ async function uploadScreens(e: Event) {
 function removeScreenshot(i: number) {
   form.value.screenshots.splice(i, 1)
 }
-
-const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].map(k => ({ label: k, value: k }))
 </script>
 
 <template>
@@ -196,25 +253,42 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
       <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
     </div>
 
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
+      <USelect v-model="sortBy" :items="sortOpts" size="sm" class="sm:w-56" aria-label="Urutkan proyek" />
+      <USelect v-model="filterKategori" :items="kategoriFilterOpts" size="sm" class="sm:w-44" aria-label="Filter kategori" />
+      <USelect v-model="filterHighlighted" :items="highlightedOpts" size="sm" class="sm:w-44" aria-label="Filter status unggulan" />
+      <UInput v-model="searchQuery" placeholder="Cari nama, teknologi, atau anggota..." size="sm" class="sm:w-64" aria-label="Cari proyek" />
+      <p class="text-xs text-muted sm:ml-auto">{{ total }} proyek</p>
+    </div>
+
     <UCard>
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
               <th class="text-left py-2">Nama</th>
-              <th class="text-left py-2">Kategori</th>
-              <th class="text-left py-2">Unggulan</th>
-              <th class="text-right py-2">Aksi</th>
+              <th class="w-40 text-left py-2 pr-2">Kategori</th>
+              <th class="w-32 text-left py-2">Selesai</th>
+              <th class="w-24 text-left py-2">Unggulan</th>
+              <th class="w-24 text-right py-2">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="p in pagedItems" :key="p.id" class="border-b border-default/50">
-              <td class="py-2">{{ p.nama }}</td>
-              <td class="py-2">{{ p.kategori }}</td>
+              <td class="py-2 pr-8">
+                <p class="truncate" :title="p.nama">{{ p.nama }}</p>
+              </td>
+              <td class="py-2 pr-2 truncate" :title="p.kategori">{{ p.kategori }}</td>
+              <td class="py-2 whitespace-nowrap">{{ p.tanggal_selesai || '—' }}</td>
               <td class="py-2">{{ p.is_highlighted ? 'Ya' : 'Tidak' }}</td>
               <td class="py-2 text-right">
-                <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(p)" />
-                <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(p)" />
+                <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(p)" />
+                <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(p)" />
+              </td>
+            </tr>
+            <tr v-if="!pagedItems.length">
+              <td colspan="5" class="py-6 text-center text-sm text-muted">
+                {{ items?.length ? 'Tidak ada proyek yang cocok dengan filter atau pencarian.' : 'Belum ada proyek.' }}
               </td>
             </tr>
           </tbody>
@@ -248,7 +322,7 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
 
           <!-- Form Fields -->
           <div class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Proyek</label>
                 <UInput v-model="form.nama" placeholder="Contoh: Sistem Monitoring IoT Smart Farm" size="md" class="w-full shadow-sm" />
@@ -256,6 +330,15 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Kategori</label>
                 <USelect v-model="form.kategori" :items="kategoriOpts" size="md" class="w-full shadow-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tanggal Selesai</label>
+                <!-- Komponen kalender bertema, sama seperti form Tugas. -->
+                <DateTimeField
+                  v-model="form.tanggal_selesai"
+                  date-only
+                  placeholder="Pilih tanggal selesai"
+                />
               </div>
             </div>
 
@@ -395,3 +478,4 @@ const kategoriOpts = ['akademik', 'IoT', 'Mobile App', 'Web', 'Security', 'AI'].
     />
   </div>
 </template>
+

@@ -4,6 +4,7 @@ import { useSeoMeta } from '#app'
 import { useRoute } from 'vue-router'
 import { useProject } from '~/composables/useData'
 import { isVideoUrl } from '~/composables/useGalleryUpload'
+import { formatDateId } from '~/utils/date'
 // Fase 3: Detail Proyek
 const route = useRoute()
 const projectId = route.params.id as string
@@ -55,6 +56,10 @@ const kategoriColors: Record<string, string> = {
         </div>
         <h1 class="text-3xl md:text-4xl font-bold mb-3">{{ project.nama }}</h1>
         <p class="text-lg text-muted">{{ project.deskripsi }}</p>
+        <p v-if="project.tanggal_selesai" class="flex items-center gap-1.5 text-sm text-muted mt-2">
+          <UIcon name="i-lucide-calendar-check" />
+          Selesai: {{ formatDateId(project.tanggal_selesai) }}
+        </p>
       </div>
 
       <!-- Thumbnail -->

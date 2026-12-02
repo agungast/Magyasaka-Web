@@ -167,6 +167,7 @@ export interface Database {
           anggota: string[]
           is_highlighted: boolean
           kategori: string
+          tanggal_selesai?: string | null
           created_at?: string | null
           updated_at?: string | null
         }
