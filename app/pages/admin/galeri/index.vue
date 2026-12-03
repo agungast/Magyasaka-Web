@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { useGalleryUpload, isMediaFile, isImageFile, isVideoUrl, type UploadItem } from '~/composables/useGalleryUpload'
+import { useGalleryUpload, isMediaFile, isImageFile, isVideoFile, isVideoUrl, estimateCompressionTime, getVideoSizeCategory, MAX_VIDEO_SIZE_MB, MAX_COMPRESSED_VIDEO_MB, validateFileSize, hashFile, type UploadItem } from '~/composables/useGalleryUpload'
 
 useSeoMeta({ title: 'Kelola Galeri - Admin Magyasaka' })
 
@@ -262,14 +262,41 @@ const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const folderInput = ref<HTMLInputElement | null>(null)
 const dragOver = ref(false)
+const uploadWarnings = ref<{ file: File; fileSizeMB: number; estimatedTime: string; category: 'warning' | 'error'; message: string }[]>([])
+// Set untuk tracking file: kombinasi nama+ukuran untuk deteksi duplikat dalam sesi
+const addedFiles = ref<Set<string>>(new Set())
+// Map hash foto yang sudah ada di album (dimuat saat buka modal)
+const existingHashes = ref<Set<string>>(new Set())
 // Atribut non-standar untuk input pemilih folder (webkitdirectory).
 const folderInputAttrs = { webkitdirectory: '', directory: '' }
 
-function openPhotos(a: any) {
+// Key unik berdasarkan nama file + ukuran (cukup untuk kebanyakan kasus)
+function getFileKey(file: File): string {
+  return `${file.name}|${file.size}`
+}
+
+async function openPhotos(a: any) {
   activeAlbum.value = a
   uploadItems.value = []
+  uploadWarnings.value = []
+  addedFiles.value.clear()
+  existingHashes.value.clear()
   uploading.value = false
   photoModal.value = true
+
+  // Muat hash foto yang sudah ada di album dari database
+  if (a.id) {
+    const { data } = await client
+      .from('photos')
+      .select('file_hash')
+      .eq('album_id', a.id)
+      .not('file_hash', 'is', null)
+    if (data) {
+      for (const row of data) {
+        if (row.file_hash) existingHashes.value.add(row.file_hash)
+      }
+    }
+  }
 }
 
 // Kartu album hanya menampilkan sebagian foto; sisanya lewat tombol "Lihat semua".
@@ -380,10 +407,73 @@ function confirmBulkDelete(album: any) {
   deleteModalOpen.value = true
 }
 
-function addFiles(files: FileList | File[] | null) {
+async function addFiles(files: FileList | File[] | null) {
   if (!files) return
+  let skippedDuplicates = 0
+
   for (const f of Array.from(files)) {
-    if (isMediaFile(f)) uploadItems.value.push({ file: f, status: 'pending', progress: 0 })
+    if (!isMediaFile(f)) continue
+
+    // Cek duplikat sesi (nama+ukuran) — cepat, tanpa hash
+    const fileKey = getFileKey(f)
+    if (addedFiles.value.has(fileKey)) {
+      skippedDuplicates++
+      continue
+    }
+
+    // Validasi ukuran
+    const sizeCheck = validateFileSize(f)
+    if (!sizeCheck.valid) {
+      uploadWarnings.value.push({
+        file: f,
+        fileSizeMB: f.size / (1024 * 1024),
+        estimatedTime: '',
+        category: 'error',
+        message: sizeCheck.error!
+      })
+      continue
+    }
+
+    // Cek duplikat lintas-sesi via SHA-256 hash terhadap foto yang sudah ada di album
+    let hash: string | undefined
+    try {
+      hash = await hashFile(f)
+      if (existingHashes.value.has(hash)) {
+        skippedDuplicates++
+        continue
+      }
+    } catch {
+      // Jika hash gagal, lanjut saja tanpa cek lintas-sesi
+    }
+
+    // Tambahkan ke daftar
+    addedFiles.value.add(fileKey)
+    uploadItems.value.push({ file: f, status: 'pending', progress: 0, fileHash: hash })
+
+    // Peringatkan video berukuran besar
+    if (isVideoFile(f)) {
+      const fileSizeMB = f.size / (1024 * 1024)
+      if (fileSizeMB >= 50 && fileSizeMB <= MAX_VIDEO_SIZE_MB) {
+        uploadWarnings.value.push({
+          file: f,
+          fileSizeMB,
+          estimatedTime: estimateCompressionTime(fileSizeMB),
+          category: 'warning',
+          message: fileSizeMB > 100
+            ? `Video ini tidak bisa diunggah dengan kompresi otomatis. Pilih "Upload Tanpa Kompresi" jika video sudah dikompres (maks ${MAX_COMPRESSED_VIDEO_MB}MB hasil).`
+            : `Video besar akan memakan waktu kompresi sekitar ${estimateCompressionTime(fileSizeMB)}. Anda bisa mengunggah langsung tanpa kompresi untuk mempercepat (maks ${MAX_COMPRESSED_VIDEO_MB}MB).`
+        })
+      }
+    }
+  }
+
+  if (skippedDuplicates > 0) {
+    toast.add({
+      title: 'File duplikat dilewati',
+      description: `${skippedDuplicates} file sudah ada di album ini dan tidak ditambahkan lagi.`,
+      color: 'info',
+      icon: 'i-lucide-info'
+    })
   }
 }
 
@@ -402,6 +492,11 @@ function onDrop(e: DragEvent) {
   if (e.dataTransfer?.files) addFiles(e.dataTransfer.files)
 }
 function removeItem(i: number) {
+  const item = uploadItems.value[i]
+  if (item) {
+    const fileKey = getFileKey(item.file)
+    addedFiles.value.delete(fileKey)
+  }
   uploadItems.value.splice(i, 1)
 }
 
@@ -415,11 +510,31 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 function statusText(item: UploadItem) {
-  return item.status === 'error' ? (item.error || 'Gagal')
-    : item.status === 'compressing' ? 'Mengompres'
-    : item.status === 'uploading' ? 'Mengunggah'
-    : item.status === 'done' ? 'Selesai'
-    : 'Menunggu'
+  if (item.status === 'error') return item.error || 'Gagal'
+  if (item.status === 'compressing') return 'Mengompres'
+  if (item.status === 'uploading') return 'Mengunggah'
+  if (item.status === 'done') return 'Selesai'
+  if (item.status === 'skipped-compression') return 'Upload tanpa kompresi'
+  return 'Menunggu'
+}
+
+function getVideoWarning(file: File) {
+  return uploadWarnings.value.find(w => w.file === file)
+}
+
+function dismissWarning(file: File) {
+  uploadWarnings.value = uploadWarnings.value.filter(w => w.file !== file)
+}
+
+async function uploadWithSkip(item: UploadItem, skipCompression: boolean) {
+  try {
+    const url = await uploadOne(item, activeAlbum.value.id, skipCompression)
+    if (isImageFile(item.file)) return url
+    return url
+  } catch {
+    /* status sudah di-set ke error oleh uploadOne */
+    return null
+  }
 }
 
 async function startUpload() {
@@ -429,24 +544,88 @@ async function startUpload() {
   uploading.value = true
   const imageUrls: string[] = []
   for (const item of batch) {
-    try {
-      const url = await uploadOne(item, activeAlbum.value.id)
-      if (isImageFile(item.file)) imageUrls.push(url)
-    } catch {
-      /* status sudah di-set ke error oleh uploadOne */
-    }
+    dismissWarning(item.file)
+    const url = await uploadWithSkip(item, false)
+    if (url && isImageFile(item.file)) imageUrls.push(url)
   }
   // Simpan foto yang berhasil ke tabel photos
   const doneInBatch = batch.filter(i => i.status === 'done' && i.url)
+  const failedInBatch = batch.filter(i => i.status === 'error')
   if (doneInBatch.length) {
-    const rows = doneInBatch.map(i => ({ album_id: activeAlbum.value.id, url: i.url as string, caption: null }))
+    const rows = doneInBatch.map(i => ({
+      album_id: activeAlbum.value.id,
+      url: i.url as string,
+      caption: null,
+      file_hash: i.fileHash || null
+    }))
     const { error } = await client.from('photos').insert(rows as any)
     if (error) toast.add({ title: 'Gagal menyimpan foto', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    // Auto-set cover dari foto pertama bila album belum punya cover
+    for (const i of doneInBatch) {
+      if (i.fileHash) existingHashes.value.add(i.fileHash)
+    }
     if (!activeAlbum.value.cover_url && imageUrls.length) {
       await client.from('albums').update({ cover_url: imageUrls[0] } as any).eq('id', activeAlbum.value.id)
     }
     await refresh()
+  }
+  uploading.value = false
+
+  // Notifikasi hasil upload
+  if (doneInBatch.length && !failedInBatch.length) {
+    toast.add({
+      title: 'Upload selesai',
+      description: `${doneInBatch.length} file berhasil diunggah ke album "${activeAlbum.value.nama}".`,
+      color: 'success',
+      icon: 'i-lucide-circle-check'
+    })
+  } else if (doneInBatch.length && failedInBatch.length) {
+    toast.add({
+      title: 'Upload selesai dengan error',
+      description: `${doneInBatch.length} berhasil, ${failedInBatch.length} gagal. Periksa item yang gagal dan coba lagi.`,
+      color: 'warning',
+      icon: 'i-lucide-triangle-alert'
+    })
+  } else if (!doneInBatch.length && failedInBatch.length) {
+    toast.add({
+      title: 'Upload gagal',
+      description: `Semua ${failedInBatch.length} file gagal diunggah. Periksa koneksi dan coba lagi.`,
+      color: 'error',
+      icon: 'i-lucide-circle-x'
+    })
+  }
+}
+
+async function skipCompressionAndUpload(item: UploadItem) {
+  if (!activeAlbum.value) return
+  dismissWarning(item.file)
+  uploading.value = true
+  const url = await uploadWithSkip(item, true)
+  if (url && item.status === 'done') {
+    const { error } = await client.from('photos').insert({
+      album_id: activeAlbum.value.id,
+      url,
+      caption: null,
+      file_hash: item.fileHash || null
+    } as any)
+    if (error) {
+      toast.add({ title: 'Gagal menyimpan', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
+    } else {
+      if (item.fileHash) existingHashes.value.add(item.fileHash)
+      await refresh()
+      toast.add({
+        title: 'Upload selesai',
+        description: `"${item.file.name}" berhasil diunggah ke album "${activeAlbum.value.nama}".`,
+        color: 'success',
+        icon: 'i-lucide-circle-check'
+      })
+    }
+  } else if (item.status === 'error') {
+    toast.add({
+      title: 'Upload gagal',
+      description: item.error || 'File gagal diunggah. Periksa koneksi dan coba lagi.',
+      color: 'error',
+      icon: 'i-lucide-circle-x'
+    })
   }
   uploading.value = false
 }
@@ -808,7 +987,7 @@ if (import.meta.client) {
           >
             <UIcon name="i-lucide-cloud-upload" class="text-3xl text-muted mb-2" />
             <p class="text-sm text-default font-medium">Seret & lepas foto/video di sini, atau klik untuk memilih</p>
-            <p class="text-xs text-muted mt-1">Foto (termasuk HEIC/HEIF) dikompres ke WebP, video dikompres ke MP4. Bisa pilih banyak sekaligus.</p>
+            <p class="text-xs text-muted mt-1">Foto maks 20MB. Video maks 200MB (hasil kompresi otomatis maks 50MB). Video &gt;100MB tidak bisa dikompres otomatis.</p>
             <input ref="fileInput" type="file" multiple accept="image/*,video/*,.heic,.heif" class="hidden" @change="onFileChange" />
           </div>
 
@@ -819,19 +998,78 @@ if (import.meta.client) {
             <input ref="folderInput" type="file" multiple class="hidden" v-bind="folderInputAttrs" @change="onFolderChange" />
           </div>
 
+          <!-- Warning untuk video besar -->
+          <div v-if="uploadWarnings.length" class="space-y-2">
+            <div
+              v-for="warning in uploadWarnings"
+              :key="warning.file.name"
+              class="p-3 rounded-lg border"
+              :class="warning.category === 'error' ? 'bg-error/10 border-error/30' : 'bg-warning/10 border-warning/30'"
+            >
+              <div class="flex items-start gap-2">
+                <UIcon
+                  :name="warning.category === 'error' ? 'i-lucide-circle-x' : 'i-lucide-triangle-alert'"
+                  :class="warning.category === 'error' ? 'text-error' : 'text-warning'"
+                  class="shrink-0 mt-0.5"
+                />
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-default">{{ warning.file.name }} ({{ warning.fileSizeMB.toFixed(1) }} MB)</p>
+                  <p class="text-xs text-muted mt-0.5">{{ warning.message }}</p>
+                  <div v-if="warning.category === 'warning'" class="flex items-center gap-2 mt-2">
+                    <UButton
+                      size="xs"
+                      variant="solid"
+                      color="warning"
+                      label="Upload Tanpa Kompresi"
+                      icon="i-lucide-zap"
+                      :disabled="uploading"
+                      @click="skipCompressionAndUpload(uploadItems.find(i => i.file === warning.file)!)"
+                    />
+                    <UButton
+                      size="xs"
+                      variant="ghost"
+                      label="Tetap Kompres"
+                      @click="dismissWarning(warning.file)"
+                    />
+                  </div>
+                  <div v-else class="mt-2">
+                    <UButton
+                      size="xs"
+                      variant="ghost"
+                      color="neutral"
+                      label="Tutup"
+                      icon="i-lucide-x"
+                      @click="dismissWarning(warning.file)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Daftar file -->
           <div v-if="uploadItems.length" class="space-y-2 max-h-64 overflow-y-auto">
-            <div v-for="(item, i) in uploadItems" :key="i" class="flex items-center gap-3 p-2 rounded-lg bg-default/40 border border-default/30">
-              <UIcon :name="isImageFile(item.file) ? 'i-lucide-image' : 'i-lucide-video'" class="text-muted shrink-0" />
+            <div v-for="(item, i) in uploadItems" :key="i" class="flex items-start gap-3 p-2 rounded-lg bg-default/40 border border-default/30">
+              <UIcon :name="isImageFile(item.file) ? 'i-lucide-image' : 'i-lucide-video'" class="text-muted shrink-0 mt-0.5" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-medium truncate">{{ item.file.name }}</p>
                 <p class="text-[11px] text-muted">{{ formatSize(item.file.size) }} · {{ statusText(item) }}</p>
+                <p v-if="item.compressionSkipped && item.skipReason" class="text-[10px] text-warning mt-0.5 flex items-center gap-1 flex-wrap">
+                  <UIcon name="i-lucide-info" class="shrink-0" />
+                  <span>{{ item.skipReason }}, diunggah tanpa kompresi</span>
+                </p>
+                <p v-if="item.status === 'error' && item.error" class="text-[10px] text-error mt-0.5 wrap-break-words leading-relaxed">
+                  {{ item.error }}
+                </p>
               </div>
-              <UBadge v-if="item.status === 'done'" label="Selesai" color="success" variant="subtle" size="xs" />
-              <UBadge v-else-if="item.status === 'error'" :label="item.error || 'Gagal'" color="error" variant="subtle" size="xs" />
-              <UBadge v-else-if="item.status === 'compressing'" label="Mengompres" color="warning" variant="subtle" size="xs" />
-              <UBadge v-else-if="item.status === 'uploading'" label="Mengunggah" color="info" variant="subtle" size="xs" />
-              <UButton v-if="item.status === 'pending' || item.status === 'error'" icon="i-lucide-x" size="xs" variant="ghost" color="neutral" @click="removeItem(i)" />
+              <div class="flex flex-col gap-1 items-end shrink-0">
+                <UBadge v-if="item.status === 'done'" label="Selesai" color="success" variant="subtle" size="xs" />
+                <UBadge v-else-if="item.status === 'error'" label="Gagal" color="error" variant="subtle" size="xs" />
+                <UBadge v-else-if="item.status === 'compressing'" label="Mengompres" color="warning" variant="subtle" size="xs" />
+                <UBadge v-else-if="item.status === 'uploading'" label="Mengunggah" color="info" variant="subtle" size="xs" />
+                <UBadge v-else-if="item.status === 'skipped-compression'" label="Tanpa Kompresi" color="neutral" variant="subtle" size="xs" />
+                <UButton v-if="item.status === 'pending' || item.status === 'error'" icon="i-lucide-x" size="xs" variant="ghost" color="neutral" @click="removeItem(i)" />
+              </div>
             </div>
           </div>
 

@@ -138,6 +138,7 @@ export interface Database {
           album_id: string
           url: string
           caption?: string | null
+          file_hash?: string | null
           created_at?: string | null
         }
         Insert: Partial<Database['public']['Tables']['photos']['Row']> & { album_id: string; url: string }

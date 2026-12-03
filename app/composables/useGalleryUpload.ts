@@ -23,6 +23,33 @@ export function isMediaFile(file: File): boolean {
   return isImageFile(file) || isVideoFile(file)
 }
 
+// Batasan ukuran file
+export const MAX_IMAGE_SIZE_MB = 20 // 20MB untuk foto original
+export const MAX_VIDEO_SIZE_MB = 200 // 200MB untuk video original
+export const MAX_COMPRESSED_VIDEO_MB = 50 // Target max 50MB setelah kompresi
+
+export function validateFileSize(file: File): { valid: boolean; error?: string } {
+  const sizeMB = file.size / (1024 * 1024)
+  
+  if (isImageFile(file)) {
+    if (sizeMB > MAX_IMAGE_SIZE_MB) {
+      return {
+        valid: false,
+        error: `Ukuran foto maksimal ${MAX_IMAGE_SIZE_MB}MB. File ini ${sizeMB.toFixed(1)}MB.`
+      }
+    }
+  } else if (isVideoFile(file)) {
+    if (sizeMB > MAX_VIDEO_SIZE_MB) {
+      return {
+        valid: false,
+        error: `Ukuran video maksimal ${MAX_VIDEO_SIZE_MB}MB. File ini ${sizeMB.toFixed(1)}MB. Kompres video terlebih dahulu menggunakan aplikasi eksternal.`
+      }
+    }
+  }
+  
+  return { valid: true }
+}
+
 // Deteksi tipe media dari URL (path storage menyimpan ekstensi file).
 export function isVideoUrl(url: string): boolean {
   return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(url)
@@ -200,52 +227,122 @@ let ffmpegPromise: Promise<any> | null = null
 async function loadFFmpeg() {
   if (!ffmpegPromise) {
     ffmpegPromise = (async () => {
-      const { FFmpeg } = await import('@ffmpeg/ffmpeg')
-      const { toBlobURL } = await import('@ffmpeg/util')
-      const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm'
-      const ffmpeg = new FFmpeg()
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm')
-      })
-      return ffmpeg
+      try {
+        const { FFmpeg } = await import('@ffmpeg/ffmpeg')
+        const { toBlobURL } = await import('@ffmpeg/util')
+        const base = 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm'
+        const ffmpeg = new FFmpeg()
+        await ffmpeg.load({
+          coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
+          wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm')
+        })
+        return ffmpeg
+      } catch (err) {
+        // Reset promise agar bisa retry
+        ffmpegPromise = null
+        throw new Error('Gagal memuat kompresor video. Periksa koneksi internet.')
+      }
     })()
-    // Jangan simpan kegagalan permanen: izinkan percobaan ulang di upload berikutnya.
-    ffmpegPromise.catch(() => { ffmpegPromise = null })
   }
   return ffmpegPromise
 }
 
-export async function compressVideo(file: File, maxDim = 1280, crf = 28): Promise<Blob> {
+// Timeout wrapper untuk kompresi video
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, errorMsg: string): Promise<T> {
+  let timeoutHandle: ReturnType<typeof setTimeout>
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = setTimeout(() => reject(new Error(errorMsg)), timeoutMs)
+  })
+  try {
+    return await Promise.race([promise, timeoutPromise])
+  } finally {
+    clearTimeout(timeoutHandle!)
+  }
+}
+
+// Estimasi durasi kompresi berdasarkan ukuran file (kasar)
+export function estimateCompressionTime(fileSizeMB: number): string {
+  if (fileSizeMB < 20) return '10-30 detik'
+  if (fileSizeMB < 50) return '30-60 detik'
+  if (fileSizeMB < 100) return '1-2 menit'
+  return '2-5 menit atau lebih'
+}
+
+export function getVideoSizeCategory(fileSizeMB: number): 'small' | 'medium' | 'large' | 'xlarge' {
+  if (fileSizeMB < 50) return 'small'
+  if (fileSizeMB < 100) return 'medium'
+  if (fileSizeMB < 200) return 'large'
+  return 'xlarge'
+}
+
+export async function compressVideo(
+  file: File,
+  maxDim = 1280,
+  crf = 28,
+  timeoutMs = 120000, // 2 menit default timeout
+  targetSizeMB = MAX_COMPRESSED_VIDEO_MB
+): Promise<Blob> {
   const ffmpeg = await loadFFmpeg()
   const { fetchFile } = await import('@ffmpeg/util')
   const input = `in-${Date.now()}.${videoExt(file)}`
   const output = `out-${Date.now()}.mp4`
-  try {
-    await ffmpeg.writeFile(input, await fetchFile(file))
-    const scale = `scale=w='min(${maxDim},iw)':h='min(${maxDim},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`
-    await ffmpeg.exec([
-      '-i', input,
-      '-vf', scale,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf),
-      '-c:a', 'aac', '-b:a', '128k',
-      '-movflags', '+faststart',
-      output
-    ])
-    const data = (await ffmpeg.readFile(output)) as Uint8Array
-    return new Blob([data as unknown as BlobPart], { type: 'video/mp4' })
-  } finally {
-    await ffmpeg.deleteFile(input).catch(() => {})
-    await ffmpeg.deleteFile(output).catch(() => {})
+  
+  const compressionTask = async () => {
+    try {
+      await ffmpeg.writeFile(input, await fetchFile(file))
+      const scale = `scale=w='min(${maxDim},iw)':h='min(${maxDim},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`
+      
+      // Coba kompresi dengan CRF 28 dulu
+      await ffmpeg.exec([
+        '-i', input,
+        '-vf', scale,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf),
+        '-c:a', 'aac', '-b:a', '128k',
+        '-movflags', '+faststart',
+        output
+      ])
+      
+      const data = (await ffmpeg.readFile(output)) as Uint8Array
+      const resultBlob = new Blob([data as unknown as BlobPart], { type: 'video/mp4' })
+      
+      // Jika hasil masih >50MB, tolak dan minta user kompres manual
+      const resultSizeMB = resultBlob.size / (1024 * 1024)
+      if (resultSizeMB > targetSizeMB) {
+        throw new Error(`Video hasil kompresi masih ${resultSizeMB.toFixed(1)}MB (maks ${targetSizeMB}MB). Kompres lebih lanjut menggunakan aplikasi eksternal.`)
+      }
+      
+      return resultBlob
+    } finally {
+      await ffmpeg.deleteFile(input).catch(() => {})
+      await ffmpeg.deleteFile(output).catch(() => {})
+    }
   }
+  
+  return await withTimeout(
+    compressionTask(),
+    timeoutMs,
+    'Kompresi video timeout. File akan diunggah tanpa kompresi.'
+  )
 }
 
 export interface UploadItem {
   file: File
-  status: 'pending' | 'compressing' | 'uploading' | 'done' | 'error'
+  status: 'pending' | 'compressing' | 'uploading' | 'done' | 'error' | 'skipped-compression'
   progress: number
   error?: string
   url?: string
+  compressionSkipped?: boolean
+  skipReason?: string
+  fileHash?: string
+}
+
+// Hitung SHA-256 dari konten file, hasilnya hex string 64 karakter.
+// Dipakai untuk deteksi duplikat lintas-sesi di tabel photos.
+export async function hashFile(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer()
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer)
+  const hashArray = Array.from(new Uint8Array(hashBuffer))
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function useGalleryUpload() {
@@ -254,8 +351,14 @@ export function useGalleryUpload() {
   // Unggah satu file media: kompres gambar ke WebP / video ke MP4, lalu simpan
   // di bucket `gallery` under <folder>/<unik>.<ext>. `folder` mis. albumId atau
   // `projects/<id>`.
-  async function uploadOne(item: UploadItem, folder: string): Promise<string> {
+  async function uploadOne(item: UploadItem, folder: string, skipCompression = false): Promise<string> {
     try {
+      // Validasi ukuran file sebelum proses apapun
+      const sizeCheck = validateFileSize(item.file)
+      if (!sizeCheck.valid) {
+        throw new Error(sizeCheck.error)
+      }
+
       let blob: Blob = item.file
       let ext = 'bin'
       let contentType: string | undefined
@@ -266,19 +369,67 @@ export function useGalleryUpload() {
         ext = 'webp'
         contentType = 'image/webp'
       } else if (isVideoFile(item.file)) {
-        item.status = 'compressing'
-        try {
-          blob = await compressVideo(item.file)
-          ext = 'mp4'
-          contentType = 'video/mp4'
-        } catch {
-          // ffmpeg gagal (mis. CDN diblokir) → unggah apa adanya agar tidak buntu.
+        const fileSizeMB = item.file.size / (1024 * 1024)
+        const category = getVideoSizeCategory(fileSizeMB)
+        
+        // Skip kompresi untuk file >100MB atau jika user memilih skip
+        if (skipCompression) {
+          // Jika user pilih skip tapi file >100MB, tetap tolak
+          if (fileSizeMB > 100) {
+            throw new Error(`Video ${fileSizeMB.toFixed(1)}MB terlalu besar untuk diunggah tanpa kompresi. Kompres terlebih dahulu menggunakan aplikasi eksternal.`)
+          }
+          
+          item.status = 'skipped-compression'
+          item.compressionSkipped = true
+          item.skipReason = 'Kompresi dilewati oleh user'
           blob = item.file
           ext = videoExt(item.file)
           contentType = item.file.type || undefined
+        } else if (fileSizeMB > 100) {
+          // Auto-reject video >100MB yang tidak di-skip manual
+          throw new Error(`Video ${fileSizeMB.toFixed(1)}MB terlalu besar. Maksimal 100MB. Kompres video terlebih dahulu atau pilih "Upload Tanpa Kompresi" untuk video yang sudah dikompres.`)
+        } else {
+          item.status = 'compressing'
+          
+          // Timeout berdasarkan ukuran file
+          const timeout = category === 'small' ? 60000 : category === 'medium' ? 120000 : 180000
+          
+          try {
+            blob = await compressVideo(item.file, 1280, 28, timeout, MAX_COMPRESSED_VIDEO_MB)
+            ext = 'mp4'
+            contentType = 'video/mp4'
+          } catch (compressionError: any) {
+            const errMsg = compressionError?.message || ''
+            
+            // Jika hasil kompresi masih >50MB setelah berhasil, tolak
+            if (errMsg.includes('masih')) {
+              throw new Error('Video terlalu besar setelah kompresi. Gunakan aplikasi eksternal untuk kompres lebih lanjut.')
+            }
+            
+            // Untuk video <50MB yang gagal kompresi (ffmpeg error/timeout),
+            // fallback: upload original daripada reject total
+            console.warn('Kompresi video gagal, fallback upload original:', errMsg)
+            item.compressionSkipped = true
+            item.skipReason = errMsg.includes('memuat kompresor') 
+              ? 'Kompresor gagal dimuat'
+              : errMsg.includes('timeout')
+                ? 'Kompresi terlalu lama'
+                : 'Kompresi gagal'
+            blob = item.file
+            ext = videoExt(item.file)
+            contentType = item.file.type || undefined
+          }
         }
       } else {
         throw new Error('File bukan foto atau video')
+      }
+
+      // Hitung hash dari file original sebelum upload
+      // (konsisten meski format berubah, mis. MOV→MP4 atau HEIC→WebP)
+      try {
+        item.fileHash = await hashFile(item.file)
+      } catch {
+        item.fileHash = undefined
       }
 
       const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
