@@ -51,11 +51,19 @@ const filteredItems = computed(() => {
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
 watch([sortBy, filterKategori, filterPinned, searchQuery], () => { page.value = 1 })
 
+const toast = useToast()
+
 const PINNED_LIMIT = 3
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' })
 const loading = ref(false)
+
+const formErrors = ref({ judul: '', konten: '', penulis: '' })
+
+function clearErrors() {
+  formErrors.value = { judul: '', konten: '', penulis: '' }
+}
 const pinnedOthersCount = computed(() =>
   (items.value || []).filter((a: any) => a.is_pinned && a.id !== editing.value?.id).length
 )
@@ -64,23 +72,48 @@ const pinnedLimitReached = computed(() => pinnedOthersCount.value >= PINNED_LIMI
 function openCreate() {
   editing.value = null
   form.value = { judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' }
+  clearErrors()
   modalOpen.value = true
 }
 
 function openEdit(a: any) {
   editing.value = a
   form.value = { judul: a.judul, konten: a.konten, kategori: (a.kategori || 'umum').toLowerCase(), is_pinned: a.is_pinned, penulis: a.penulis || '' }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
+  clearErrors()
+  let hasError = false
+
+  if (!form.value.judul.trim()) {
+    formErrors.value.judul = 'Judul pengumuman wajib diisi'
+    hasError = true
+  }
+  if (!form.value.konten.trim()) {
+    formErrors.value.konten = 'Isi pengumuman wajib diisi'
+    hasError = true
+  }
+  if (!form.value.penulis.trim()) {
+    formErrors.value.penulis = 'Penulis / sumber wajib diisi'
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   const payload = {
     ...form.value,
-    // Pastikan kategori selalu lowercase agar sesuai CHECK constraint di database
+    judul: form.value.judul.trim(),
+    konten: form.value.konten.trim(),
+    penulis: form.value.penulis.trim(),
     kategori: (form.value.kategori || 'umum').toLowerCase()
   }
   if (payload.is_pinned && pinnedLimitReached.value) {
-    alert(`Maksimal ${PINNED_LIMIT} pengumuman yang bisa di-pin. Lepas salah satu sorotan terlebih dahulu.`)
+    toast.add({ title: 'Batas pin tercapai', description: `Maksimal ${PINNED_LIMIT} pengumuman yang bisa di-pin. Lepas salah satu sorotan terlebih dahulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
     return
   }
   loading.value = true
@@ -95,7 +128,7 @@ async function save() {
     modalOpen.value = false
     await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -115,13 +148,13 @@ async function executeDelete() {
   deleteLoading.value = true
   try {
     const { error } = await client.from('announcements').delete().eq('id', selectedAnnouncement.value.id)
-    if (error) alert(error.message)
+    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     else {
       deleteModalOpen.value = false
       await refresh()
     }
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -208,13 +241,15 @@ async function executeDelete() {
           <!-- Form Fields -->
           <div class="space-y-4">
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Judul Pengumuman</label>
-              <UInput v-model="form.judul" placeholder="Tuliskan judul informasi..." size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Judul Pengumuman <span class="text-error">*</span></label>
+              <UInput v-model="form.judul" placeholder="Tuliskan judul informasi..." size="md" class="w-full shadow-sm" :color="formErrors.judul ? 'error' : undefined" @input="formErrors.judul = ''" />
+              <p v-if="formErrors.judul" class="text-xs text-error mt-1">{{ formErrors.judul }}</p>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Isi Pengumuman</label>
-              <UTextarea v-model="form.konten" placeholder="Tuliskan isi detail pengumuman..." :rows="4" size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Isi Pengumuman <span class="text-error">*</span></label>
+              <UTextarea v-model="form.konten" placeholder="Tuliskan isi detail pengumuman..." :rows="4" size="md" class="w-full shadow-sm" :color="formErrors.konten ? 'error' : undefined" @input="formErrors.konten = ''" />
+              <p v-if="formErrors.konten" class="text-xs text-error mt-1">{{ formErrors.konten }}</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -223,8 +258,9 @@ async function executeDelete() {
                 <USelect v-model="form.kategori" :items="kategoriOpts" size="md" class="w-full shadow-sm" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Penulis / Sumber</label>
-                <UInput v-model="form.penulis" placeholder="Contoh: Ketua Kelas / Sekretaris" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Penulis / Sumber <span class="text-error">*</span></label>
+                <UInput v-model="form.penulis" placeholder="Contoh: Ketua Kelas / Sekretaris" size="md" class="w-full shadow-sm" :color="formErrors.penulis ? 'error' : undefined" @input="formErrors.penulis = ''" />
+                <p v-if="formErrors.penulis" class="text-xs text-error mt-1">{{ formErrors.penulis }}</p>
               </div>
             </div>
 
@@ -241,6 +277,8 @@ async function executeDelete() {
                 Batas {{ PINNED_LIMIT }} sorotan sudah tercapai. Lepas pin dari pengumuman lain terlebih dahulu.
               </p>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

@@ -155,7 +155,8 @@ const tipeColor: Record<string, string> = {
         <UCard
           v-for="exam in upcomingExams"
           :key="exam.id"
-          class="card-hover"
+          class="card-hover cursor-pointer"
+          @click="openDetail(exam)"
         >
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center shrink-0">

@@ -204,7 +204,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Sprint 5 — Proyek Kelas
 
-> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Migrasi `tanggal_selesai` harus dijalankan di Supabase sebelum deploy; filter/pagination dengan data nyata masih perlu diuji di browser saat QA.
+> **Status:** ✅ Implementasi selesai. `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build` lolos. Migrasi `tanggal_selesai` sudah dijalankan di Supabase (diverifikasi lewat REST dan halaman Proyek dengan data nyata); filter tanggal, search, dan pagination proyek sudah diuji di browser.
 
 **Tujuan:** proyek punya tanggal selesai, bisa dicari, difilter kategori dan tanggal, serta dipaginasi.
 
@@ -267,31 +267,44 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Sprint 6 — QA & Rilis
 
+> **Status:** otomatis + QA browser headless selesai (65/65 cek lolos, 0 console error). Migrasi `tanggal_selesai` sudah dijalankan di Supabase dan terverifikasi (kolom ada, halaman Proyek menampilkan data nyata). Yang belum: login/logout dengan akun Supabase asli, ekstrak ZIP di HP, dan deploy staging/production. Jangan tandai Sprint 6 selesai sebelum tiga hal itu diverifikasi.
+
 **Tujuan:** memastikan semua perubahan Phase 1 aman dan konsisten.
 
 ### Task
 
-- [ ] Jalankan `npm run typecheck`.
-- [ ] Jalankan `npm run lint`.
-- [ ] Jalankan `npm test`.
+- [x] Jalankan `npm run typecheck` — lolos (exit 0).
+- [x] Jalankan `npm run lint` — 0 error, 191 warning `no-explicit-any` (baseline).
+- [x] Jalankan `npm test` — 22 tes lolos.
 - [ ] Uji manual per halaman:
-  - [ ] Search modal: saran, query < 2 karakter, hasil, klik hasil.
-  - [ ] Header: login, logout, refresh, buka menu mobile.
-  - [ ] Anggota: NIM penuh, sort naik/turun, search + sort.
-  - [ ] Tugas: status `Akan datang`/`Terlewat`/`Tanpa tenggat`/`Semua`, search, pagination, ruangan ujian.
-  - [ ] Galeri: search, date range, pagination, unduh satu foto (JPG), unduh album (ZIP berisi JPG), ekstrak ZIP di HP.
-  - [ ] Proyek: tanggal selesai, search, kategori, date range, pagination.
-- [ ] Uji responsive di 360px, 768px, dan 1280px.
-- [ ] Uji dark mode dan light mode.
-- [ ] Uji empty state dan reset filter di semua halaman.
-- [ ] Perbarui `STATUS_FITUR.md` jika status fitur berubah.
-- [ ] Deploy ke staging, lalu production setelah verifikasi.
+  - [x] Search modal: saran (5 chip), query < 2 karakter, hasil, Ctrl+K. *(headless Chrome 1280px)*
+  - [ ] Header: login, logout, refresh, buka menu mobile. *(menu mobile lolos; login/logout butuh akun asli)*
+  - [x] Anggota: NIM penuh, sort naik/turun, search + sort, empty state + reset. *(headless Chrome)*
+  - [x] Tugas: status `Akan datang`/`Terlewat`/`Tanpa tenggat`/`Semua`, search, pagination, ruangan ujian, pengingat ujian. *(headless Chrome)*
+  - [x] Galeri: search, date range, pagination, unduh satu foto (JPG), unduh album (ZIP berisi 8 JPG). *(headless Chrome; ZIP 4,1 MB valid)*
+  - [ ] Ekstrak ZIP di HP. *(butuh perangkat nyata)*
+  - [x] Proyek: tanggal selesai, search, kategori, date range, pagination. *(headless Chrome + data Supabase asli: proyek "Sistem Monitoring Hidroponik", selesai 12 Des 2025; range Des 2025 menampilkan, range Des 2026 memberi empty state + reset; detail menampilkan "Selesai: 12 Des 2025")*
+- [x] Uji responsive di 360px, 768px, dan 1280px — tanpa overflow horizontal di Beranda/Anggota/Tugas/Galeri/Proyek.
+- [x] Uji dark mode dan light mode — toggle berfungsi.
+- [x] Uji empty state dan reset filter di semua halaman — Anggota, Tugas, Galeri, Proyek.
+- [x] Perbarui `STATUS_FITUR.md` jika status fitur berubah — tidak berubah (masih soal data/auth, bukan fitur Phase 1).
+- [ ] Deploy ke staging, lalu production setelah verifikasi. *(migrasi `supabase/migration_project_tanggal_selesai.sql` sudah dijalankan)*
+
+**Perbaikan saat QA:** input pencarian Anggota diberi `aria-label`, dan empty state Anggota kini punya tombol `Reset filter` seperti halaman lain.
+
+### Sisa QA manual (wajib sebelum production)
+
+1. Login sebagai pengurus, refresh halaman, buka menu akun, lalu logout.
+2. Buka satu album di HP, ketuk `Unduh semua`, ekstrak ZIP, pastikan semua JPG terbuka di galeri bawaan.
+3. Cek bucket Storage publik untuk `gallery` dan `projects` (CORS tidak memblokir unduhan).
+4. Ulangi cek responsive dan dark/light di perangkat nyata (bukan hanya emulasi).
+5. Deploy staging → verifikasi → production. *(migrasi `tanggal_selesai` sudah dijalankan)*
 
 ### Acceptance criteria
 
-- [ ] Tidak ada error typecheck/lint/test.
-- [ ] Tidak ada regresi pada halaman yang tidak diubah.
-- [ ] Semua checklist Phase 1 di atas terpenuhi.
+- [x] Tidak ada error typecheck/lint/test.
+- [x] Tidak ada regresi pada halaman yang tidak diubah. *(65 cek browser headless, 0 console error)*
+- [ ] Semua checklist Phase 1 di atas terpenuhi. *(menunggu QA manual + deploy)*
 
 ---
 

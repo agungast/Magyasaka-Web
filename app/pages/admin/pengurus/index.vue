@@ -14,10 +14,18 @@ const { data: members } = useAsyncData('admin-members-list', async () => {
   return (data || []) as any[]
 })
 
+const toast = useToast()
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ member_id: '', jabatan: '', mata_kuliah: '', periode: '', urutan: 0 })
 const loading = ref(false)
+
+const formErrors = ref({ member_id: '', jabatan: '', mata_kuliah: '', periode: '', urutan: '' })
+
+function clearErrors() {
+  formErrors.value = { member_id: '', jabatan: '', mata_kuliah: '', periode: '', urutan: '' }
+}
 
 // Jabatan PJ butuh keterangan mata kuliah yang diampu.
 const isPj = computed(() => /\bpj\b|penanggung\s*jawab/i.test(form.value.jabatan || ''))
@@ -88,24 +96,55 @@ const urutanError = computed(() => {
 
 function openCreate() {
   editing.value = null
-  // Lanjutkan nomor urut (maksimal 4 = PJ); pengurus baru tidak menempati slot Ketua.
   const next = Math.min(4, Math.max(0, ...(officers.value || []).map((o: any) => Number(o.urutan) || 0)) + 1)
   form.value = { member_id: '', jabatan: '', mata_kuliah: '', periode: '', urutan: next }
+  clearErrors()
   modalOpen.value = true
 }
 
 function openEdit(o: any) {
   editing.value = o
   form.value = { member_id: o.member_id, jabatan: o.jabatan, mata_kuliah: o.mata_kuliah || '', periode: o.periode, urutan: o.urutan }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
-  if (!form.value.member_id) return alert('Pilih anggota mahasiswa.')
-  if (memberError.value) return alert(memberError.value)
-  if (!form.value.jabatan.trim()) return alert('Jabatan wajib diisi.')
-  if (jabatanError.value) return alert(jabatanError.value)
-  if (urutanError.value) return alert(urutanError.value)
+  clearErrors()
+  let hasError = false
+
+  if (!form.value.member_id) {
+    formErrors.value.member_id = 'Anggota mahasiswa wajib dipilih'
+    hasError = true
+  } else if (memberError.value) {
+    formErrors.value.member_id = memberError.value
+    hasError = true
+  }
+  if (!form.value.jabatan.trim()) {
+    formErrors.value.jabatan = 'Jabatan wajib diisi'
+    hasError = true
+  } else if (jabatanError.value) {
+    formErrors.value.jabatan = jabatanError.value
+    hasError = true
+  }
+  if (isPj.value && !form.value.mata_kuliah.trim()) {
+    formErrors.value.mata_kuliah = 'Mata kuliah yang di-PJ-kan wajib diisi'
+    hasError = true
+  }
+  if (!form.value.periode.trim()) {
+    formErrors.value.periode = 'Periode kepengurusan wajib diisi'
+    hasError = true
+  }
+  if (urutanError.value) {
+    formErrors.value.urutan = urutanError.value
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   // Simpan label jabatan dalam bentuk baku (mis. "ketua kelas" → "Ketua Kelas").
   form.value.jabatan = JABATAN_ALLOWED.find(j => j.toLowerCase() === form.value.jabatan.trim().toLowerCase()) || form.value.jabatan.trim()
   loading.value = true
@@ -127,7 +166,7 @@ async function save() {
     modalOpen.value = false
     await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -147,13 +186,13 @@ async function executeDelete() {
   deleteLoading.value = true
   try {
     const { error } = await client.from('class_officers').delete().eq('id', selectedOfficer.value.id)
-    if (error) alert(error.message)
+    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     else {
       deleteModalOpen.value = false
       await refresh()
     }
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -282,39 +321,43 @@ const memberOpts = computed(() => members.value?.map(m => ({
           <!-- Form Fields -->
           <div class="space-y-4">
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Anggota Mahasiswa</label>
-              <USelect v-model="form.member_id" :items="memberOpts" placeholder="Pilih Anggota Mahasiswa" size="md" class="w-full shadow-sm" :color="memberError ? 'error' : undefined" />
-              <p v-if="memberError" class="text-xs text-error mt-1">{{ memberError }}</p>
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Anggota Mahasiswa <span class="text-error">*</span></label>
+              <USelect v-model="form.member_id" :items="memberOpts" placeholder="Pilih Anggota Mahasiswa" size="md" class="w-full shadow-sm" :color="formErrors.member_id ? 'error' : undefined" @update:model-value="formErrors.member_id = ''" />
+              <p v-if="formErrors.member_id" class="text-xs text-error mt-1">{{ formErrors.member_id }}</p>
               <p v-else class="text-xs text-muted mt-1">Anggota yang sudah menjadi pengurus ditandai nonaktif — ubah role lewat Edit.</p>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jabatan / Posisi</label>
-              <UInput v-model="form.jabatan" placeholder="Contoh: Ketua Kelas / Sekretaris / Bendahara / PJ" size="md" class="w-full shadow-sm" :color="jabatanError ? 'error' : undefined" />
-              <p v-if="jabatanError" class="text-xs text-error mt-1">{{ jabatanError }}</p>
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jabatan / Posisi <span class="text-error">*</span></label>
+              <UInput v-model="form.jabatan" placeholder="Contoh: Ketua Kelas / Sekretaris / Bendahara / PJ" size="md" class="w-full shadow-sm" :color="formErrors.jabatan ? 'error' : undefined" @input="formErrors.jabatan = ''" />
+              <p v-if="formErrors.jabatan" class="text-xs text-error mt-1">{{ formErrors.jabatan }}</p>
               <p v-else class="text-xs text-muted mt-1">Hanya: Ketua Kelas, Sekretaris, Bendahara, atau PJ.</p>
             </div>
 
             <div v-if="isPj">
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah yang Di-PJ-kan</label>
-              <UInput v-model="form.mata_kuliah" placeholder="Contoh: Jaringan Komputer" size="md" class="w-full shadow-sm" />
-              <p class="text-xs text-muted mt-1">Tampil di halaman publik di bawah jabatan PJ.</p>
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah yang Di-PJ-kan <span class="text-error">*</span></label>
+              <UInput v-model="form.mata_kuliah" placeholder="Contoh: Jaringan Komputer" size="md" class="w-full shadow-sm" :color="formErrors.mata_kuliah ? 'error' : undefined" @input="formErrors.mata_kuliah = ''" />
+              <p v-if="formErrors.mata_kuliah" class="text-xs text-error mt-1">{{ formErrors.mata_kuliah }}</p>
+              <p v-else class="text-xs text-muted mt-1">Tampil di halaman publik di bawah jabatan PJ.</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Periode Kepengurusan</label>
-                <UInput v-model="form.periode" placeholder="Contoh: 2023/2024" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Periode Kepengurusan <span class="text-error">*</span></label>
+                <UInput v-model="form.periode" placeholder="Contoh: 2023/2024" size="md" class="w-full shadow-sm" :color="formErrors.periode ? 'error' : undefined" @input="formErrors.periode = ''" />
+                <p v-if="formErrors.periode" class="text-xs text-error mt-1">{{ formErrors.periode }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Urutan Tampilan</label>
-                <UInputNumber v-model="form.urutan" :min="ketuaTaken ? 2 : 1" :max="4" size="md" class="w-full shadow-sm" :color="urutanError ? 'error' : undefined" />
-                <p v-if="urutanError" class="text-xs text-error mt-1">{{ urutanError }}</p>
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Urutan Tampilan <span class="text-error">*</span></label>
+                <UInputNumber v-model="form.urutan" :min="ketuaTaken ? 2 : 1" :max="4" size="md" class="w-full shadow-sm" :color="formErrors.urutan ? 'error' : undefined" />
+                <p v-if="formErrors.urutan" class="text-xs text-error mt-1">{{ formErrors.urutan }}</p>
                 <p v-else class="text-xs text-muted mt-1">
                   1 = Ketua{{ ketuaTaken ? ' (sudah terisi)' : '' }}, 2 = Sekretaris, 3 = Bendahara, 4 = PJ Mata Kuliah
                 </p>
               </div>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

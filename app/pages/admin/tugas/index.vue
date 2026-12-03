@@ -89,10 +89,35 @@ const filteredItems = computed(() => {
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
 watch([sortBy, filterTipe, filterMataKuliah, filterStatus, searchQuery], () => { page.value = 1 })
 
+const toast = useToast()
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
-const form = ref({ judul: '', deskripsi: '', mata_kuliah: '', tipe: 'tugas', deadline: '', tanggal_ujian: '', ruangan_ujian: '' })
+const form = ref({ judul: '', deskripsi: '', mata_kuliah: '', tipe: '', deadline: '', tanggal_ujian: '', ruangan_ujian: '' })
 const loading = ref(false)
+
+const formErrors = ref({ judul: '', mata_kuliah: '', deskripsi: '', tipe: '', deadline: '', tanggal_ujian: '' })
+
+function clearErrors() {
+  formErrors.value = { judul: '', mata_kuliah: '', deskripsi: '', tipe: '', deadline: '', tanggal_ujian: '' }
+}
+
+// Tipe yang mewajibkan deadline pengumpulan
+const TIPE_DEADLINE = ['tugas', 'tubes']
+// Tipe yang mewajibkan jadwal pelaksanaan
+const TIPE_JADWAL = ['uts', 'uas', 'praktikum']
+
+const needsDeadline = computed(() => TIPE_DEADLINE.includes(form.value.tipe))
+const needsJadwal = computed(() => TIPE_JADWAL.includes(form.value.tipe))
+// Saat tipe diganti, bersihkan error deadline/jadwal yang tidak lagi relevan
+// dan kosongkan nilai field yang dinonaktifkan agar data tidak tersimpan
+watch(() => form.value.tipe, () => {
+  formErrors.value.deadline = ''
+  formErrors.value.tanggal_ujian = ''
+  if (needsDeadline.value) form.value.tanggal_ujian = ''
+  if (needsJadwal.value) form.value.deadline = ''
+})
+
 const detailOpen = ref(false)
 const detailItem = ref<any>(null)
 
@@ -103,7 +128,8 @@ function openDetail(a: any) {
 
 function openCreate() {
   editing.value = null
-  form.value = { judul: '', deskripsi: '', mata_kuliah: '', tipe: 'tugas', deadline: '', tanggal_ujian: '', ruangan_ujian: '' }
+  form.value = { judul: '', deskripsi: '', mata_kuliah: '', tipe: '', deadline: '', tanggal_ujian: '', ruangan_ujian: '' }
+  clearErrors()
   modalOpen.value = true
 }
 
@@ -116,16 +142,50 @@ function openEdit(a: any) {
     tanggal_ujian: a.tanggal_ujian || '',
     ruangan_ujian: a.ruangan_ujian || ''
   }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
+  clearErrors()
+  let hasError = false
+
+  if (!form.value.judul.trim()) {
+    formErrors.value.judul = 'Judul tugas / ujian wajib diisi'
+    hasError = true
+  }
+  if (!form.value.tipe) {
+    formErrors.value.tipe = 'Tipe aktivitas wajib dipilih'
+    hasError = true
+  }
+  if (!form.value.mata_kuliah.trim()) {
+    formErrors.value.mata_kuliah = 'Mata kuliah wajib diisi'
+    hasError = true
+  }
+  if (!form.value.deskripsi.trim()) {
+    formErrors.value.deskripsi = 'Deskripsi / petunjuk pengerjaan wajib diisi'
+    hasError = true
+  }
+  if (needsDeadline.value && !form.value.deadline) {
+    formErrors.value.deadline = `Deadline wajib diisi untuk tipe ${form.value.tipe.toUpperCase()}`
+    hasError = true
+  }
+  if (needsJadwal.value && !form.value.tanggal_ujian) {
+    formErrors.value.tanggal_ujian = `Jadwal pelaksanaan wajib diisi untuk tipe ${form.value.tipe.toUpperCase()}`
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   loading.value = true
   try {
     const payload = {
-      judul: form.value.judul,
-      deskripsi: form.value.deskripsi,
-      mata_kuliah: form.value.mata_kuliah,
+      judul: form.value.judul.trim(),
+      deskripsi: form.value.deskripsi.trim(),
+      mata_kuliah: form.value.mata_kuliah.trim(),
       tipe: form.value.tipe,
       deadline: form.value.deadline || null,
       tanggal_ujian: form.value.tanggal_ujian || null,
@@ -141,7 +201,7 @@ async function save() {
     modalOpen.value = false
     await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -161,13 +221,13 @@ async function executeDelete() {
   deleteLoading.value = true
   try {
     const { error } = await client.from('assignments').delete().eq('id', selectedAssignment.value.id)
-    if (error) alert(error.message)
+    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     else {
       deleteModalOpen.value = false
       await refresh()
     }
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -369,34 +429,69 @@ function formatDateTime(value: string | null | undefined) {
           <!-- Form Fields -->
           <div class="space-y-4">
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Judul Tugas / Ujian</label>
-              <UInput v-model="form.judul" placeholder="Contoh: Laporan Akhir Praktikum Jaringan" size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Judul Tugas / Ujian <span class="text-error">*</span></label>
+              <UInput v-model="form.judul" placeholder="Contoh: Laporan Akhir Praktikum Jaringan" size="md" class="w-full shadow-sm" :color="formErrors.judul ? 'error' : undefined" @input="formErrors.judul = ''" />
+              <p v-if="formErrors.judul" class="text-xs text-error mt-1">{{ formErrors.judul }}</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah</label>
-                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Jaringan Komputer" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah <span class="text-error">*</span></label>
+                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Jaringan Komputer" size="md" class="w-full shadow-sm" :color="formErrors.mata_kuliah ? 'error' : undefined" @input="formErrors.mata_kuliah = ''" />
+                <p v-if="formErrors.mata_kuliah" class="text-xs text-error mt-1">{{ formErrors.mata_kuliah }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tipe Aktivitas</label>
-                <USelect v-model="form.tipe" :items="tipeOpts" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tipe Aktivitas <span class="text-error">*</span></label>
+                <USelect
+                  v-model="form.tipe"
+                  :items="tipeOpts"
+                  placeholder="Pilih tipe aktivitas"
+                  size="md"
+                  class="w-full shadow-sm"
+                  :color="formErrors.tipe ? 'error' : undefined"
+                  @update:model-value="formErrors.tipe = ''"
+                />
+                <p v-if="formErrors.tipe" class="text-xs text-error mt-1">{{ formErrors.tipe }}</p>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deskripsi / Petunjuk Pengerjaan</label>
-              <UTextarea v-model="form.deskripsi" placeholder="Tuliskan instruksi pengerjaan, format file, atau link submit..." :rows="3" size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deskripsi / Petunjuk Pengerjaan <span class="text-error">*</span></label>
+              <UTextarea v-model="form.deskripsi" placeholder="Tuliskan instruksi pengerjaan, format file, atau link submit..." :rows="3" size="md" class="w-full shadow-sm" :color="formErrors.deskripsi ? 'error' : undefined" @input="formErrors.deskripsi = ''" />
+              <p v-if="formErrors.deskripsi" class="text-xs text-error mt-1">{{ formErrors.deskripsi }}</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Deadline Pengumpulan (Tugas)</label>
-                <DateTimeField v-model="form.deadline" default-time="23:59" placeholder="Pilih tanggal & waktu deadline" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">
+                  Deadline Pengumpulan (Tugas)
+                  <span v-if="needsDeadline" class="text-error">*</span>
+                </label>
+                <DateTimeField
+                  v-model="form.deadline"
+                  default-time="23:59"
+                  placeholder="Pilih tanggal & waktu deadline"
+                  :disabled="!needsDeadline"
+                  @update:model-value="formErrors.deadline = ''"
+                />
+                <p v-if="formErrors.deadline" class="text-xs text-error mt-1">{{ formErrors.deadline }}</p>
+                <p v-else-if="needsDeadline" class="text-xs text-muted mt-1">Wajib untuk tipe TUGAS dan TUBES</p>
+                <p v-else class="text-xs text-muted mt-1">Tidak berlaku untuk tipe {{ form.tipe.toUpperCase() }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Jadwal Pelaksanaan (Ujian/Praktikum)</label>
-                <DateTimeField v-model="form.tanggal_ujian" placeholder="Pilih tanggal & waktu pelaksanaan" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">
+                  Jadwal Pelaksanaan (Ujian/Praktikum)
+                  <span v-if="needsJadwal" class="text-error">*</span>
+                </label>
+                <DateTimeField
+                  v-model="form.tanggal_ujian"
+                  placeholder="Pilih tanggal & waktu pelaksanaan"
+                  :disabled="!needsJadwal"
+                  @update:model-value="formErrors.tanggal_ujian = ''"
+                />
+                <p v-if="formErrors.tanggal_ujian" class="text-xs text-error mt-1">{{ formErrors.tanggal_ujian }}</p>
+                <p v-else-if="needsJadwal" class="text-xs text-muted mt-1">Wajib untuk tipe UTS, UAS dan PRAKTIKUM</p>
+                <p v-else class="text-xs text-muted mt-1">Tidak berlaku untuk tipe {{ form.tipe.toUpperCase() }}</p>
               </div>
             </div>
 
@@ -404,6 +499,8 @@ function formatDateTime(value: string | null | undefined) {
               <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Ruangan Ujian / Lokasi (Opsional)</label>
               <UInput v-model="form.ruangan_ujian" placeholder="Contoh: Ruang 301 / Lab Komputer 1" size="md" class="w-full shadow-sm" />
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

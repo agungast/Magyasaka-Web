@@ -60,6 +60,7 @@ const totalMembers = computed(() => members.value?.length || 0)
           placeholder="Cari nama atau NIM..."
           icon="i-lucide-search"
           size="md"
+          aria-label="Cari nama atau NIM"
         />
       </div>
       <div class="self-start">
@@ -88,6 +89,14 @@ const totalMembers = computed(() => members.value?.length || 0)
       <UIcon name="i-lucide-user-x" class="text-5xl text-muted mb-3" />
       <h2 class="font-semibold text-lg mb-1">Tidak ditemukan</h2>
       <p class="text-muted text-sm">Tidak ada anggota dengan pencarian "{{ searchQuery }}"</p>
+      <UButton
+        v-if="searchQuery"
+        label="Reset filter"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        class="mt-4"
+        @click="searchQuery = ''"
+      />
     </div>
     </template>
   </UContainer>

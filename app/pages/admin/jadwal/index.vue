@@ -12,11 +12,15 @@ const { data: items, refresh } = useAsyncData('admin-schedules', async () => {
 const { semesters, sortedSemesters } = useActiveSemester()
 
 const semesterOpts = computed(() =>
-  sortedSemesters.value.map((s: any) => ({ label: semesterLabel(s), value: s.id }))
+  sortedSemesters.value.map((s: any) => ({
+    label: s.nomor === 7 ? `${semesterLabel(s)} (Magang — Tidak tersedia)` : semesterLabel(s),
+    value: s.id,
+    disabled: s.nomor === 7
+  }))
 )
 
-const latestSemesterId = computed(() => {
-  return sortedSemesters.value[0]?.id || null
+const defaultEditableSemesterId = computed(() => {
+  return sortedSemesters.value.find((s: any) => s.nomor !== 7)?.id || null
 })
 
 const warnaOpts = [
@@ -36,6 +40,11 @@ const hariOpts = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'].map(h => ({ label
 // "Semua Semester" dihilangkan agar jadwal dari berbagai semester tidak menumpuk
 // di tabel. Default: semester yang paling baru ditambahkan (created_at terbaru).
 const filterSemesterId = ref<string | null>(null)
+const activeFilterSemester = computed(() =>
+  sortedSemesters.value.find((s: any) => s.id === filterSemesterId.value) || null
+)
+// Semester 7 adalah periode Magang Kerja (MBKM), tidak memiliki jadwal perkuliahan reguler.
+const isInternshipFilterSemester = computed(() => activeFilterSemester.value?.nomor === 7)
 const filterHari = ref('all')
 const searchQuery = ref('')
 
@@ -152,8 +161,10 @@ function clearErrors() {
 }
 
 function openCreate() {
+  if (isInternshipFilterSemester.value) return
   editing.value = null
-  form.value = { semester_id: latestSemesterId.value, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '00:00', jam_selesai: '00:00', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' }
+  const initialSemesterId = filterSemesterId.value || defaultEditableSemesterId.value
+  form.value = { semester_id: initialSemesterId, mata_kuliah: '', dosen: '', hari: 'Senin', jam_mulai: '00:00', jam_selesai: '00:00', ruangan: '', kode_mk: '', sks: 3, warna: '#6366f1' }
   clearErrors()
   modalOpen.value = true
 }
@@ -181,6 +192,9 @@ async function save() {
 
   if (!form.value.semester_id) {
     formErrors.value.semester_id = 'Semester wajib dipilih'
+    hasError = true
+  } else if (semesters.value?.find((s: any) => s.id === form.value.semester_id)?.nomor === 7) {
+    formErrors.value.semester_id = 'Semester 7 adalah periode Magang Kerja dan tidak dapat diisi jadwal'
     hasError = true
   }
   if (!form.value.mata_kuliah.trim()) {
@@ -282,7 +296,13 @@ async function executeDelete() {
         <UIcon name="i-lucide-calendar" class="text-primary" />
         Kelola Jadwal
       </h2>
-      <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
+      <UButton
+        label="Tambah"
+        icon="i-lucide-plus"
+        :disabled="isInternshipFilterSemester"
+        :title="isInternshipFilterSemester ? 'Semester 7 adalah periode Magang Kerja, tidak dapat diisi jadwal' : undefined"
+        @click="openCreate"
+      />
     </div>
 
     <!-- Tab filter semester: dari semester terbaru (kiri) ke lama (kanan) -->
@@ -298,7 +318,10 @@ async function executeDelete() {
       />
     </div>
 
-    <UCard>
+    <!-- Semester 7: tampilkan pemberitahuan periode magang seperti di halaman jadwal user -->
+    <InternshipNotice v-if="isInternshipFilterSemester" :semester="activeFilterSemester" />
+
+    <UCard v-else>
       <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
         <div class="flex flex-col sm:flex-row gap-2 flex-1">
           <USelect v-model="filterHari" :items="filterHariOpts" size="sm" class="sm:w-44" />
@@ -434,12 +457,12 @@ async function executeDelete() {
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Mata Kuliah <span class="text-error">*</span></label>
-                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Pemrograman Web Lanjut" size="md" class="w-full shadow-sm" :color="formErrors.mata_kuliah ? 'error' : undefined" @input="formErrors.mata_kuliah = ''" />
+                <UInput v-model="form.mata_kuliah" placeholder="Contoh: Pemrograman Web" size="md" class="w-full shadow-sm" :color="formErrors.mata_kuliah ? 'error' : undefined" @input="formErrors.mata_kuliah = ''" />
                 <p v-if="formErrors.mata_kuliah" class="text-xs text-error mt-1">{{ formErrors.mata_kuliah }}</p>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Kode MK <span class="text-error">*</span></label>
-                <UInput v-model="form.kode_mk" placeholder="TRK201" size="md" class="w-full shadow-sm" :color="formErrors.kode_mk ? 'error' : undefined" @input="formErrors.kode_mk = ''" />
+                <UInput v-model="form.kode_mk" placeholder="000-000-000" size="md" class="w-full shadow-sm" :color="formErrors.kode_mk ? 'error' : undefined" @input="formErrors.kode_mk = ''" />
                 <p v-if="formErrors.kode_mk" class="text-xs text-error mt-1">{{ formErrors.kode_mk }}</p>
               </div>
             </div>

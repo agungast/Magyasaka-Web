@@ -22,10 +22,16 @@ const { data: items, refresh } = await useAsyncData('admin-members', async () =>
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
-const form = reactive({ nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: 'aktif', foto_url: '' as string | null })
+const form = reactive({ nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: '', foto_url: '' as string | null })
 const loading = ref(false)
 // Foto lama hanya dihapus dari storage setelah perubahan berhasil disimpan.
 const oldFotoUrl = ref<string | null>(null)
+
+const formErrors = ref({ nim: '', nama: '', status: '' })
+
+function clearErrors() {
+  formErrors.value = { nim: '', nama: '', status: '' }
+}
 
 // NIM: hanya angka, otomatis diformat X.XX.XX.X.XX (8 digit).
 const NIM_GROUPS = [1, 2, 2, 1, 2]
@@ -56,7 +62,8 @@ const emailError = computed(() =>
 function openCreate() {
   editing.value = null
   oldFotoUrl.value = null
-  Object.assign(form, { nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: 'aktif', foto_url: '' })
+  Object.assign(form, { nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: '', foto_url: '' })
+  clearErrors()
   modalOpen.value = true
 }
 
@@ -64,15 +71,41 @@ function openEdit(m: any) {
   editing.value = m
   oldFotoUrl.value = m.foto_url || null
   Object.assign(form, { ...m })
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
   form.email = form.email.trim()
   form.nim = form.nim.trim()
-  if (!form.nim) return toast.add({ title: 'NIM wajib diisi', description: 'Nomor Induk Mahasiswa tidak boleh kosong.', color: 'warning', icon: 'i-lucide-triangle-alert' })
-  if (nimError.value) return toast.add({ title: 'Format NIM tidak valid', description: nimError.value, color: 'warning', icon: 'i-lucide-triangle-alert' })
-  if (emailError.value) return toast.add({ title: 'Format email tidak valid', description: emailError.value, color: 'warning', icon: 'i-lucide-triangle-alert' })
+
+  clearErrors()
+  let hasError = false
+
+  if (!form.nim) {
+    formErrors.value.nim = 'NIM wajib diisi'
+    hasError = true
+  } else if (nimError.value) {
+    formErrors.value.nim = nimError.value
+    hasError = true
+  }
+  if (!form.nama.trim()) {
+    formErrors.value.nama = 'Nama lengkap wajib diisi'
+    hasError = true
+  }
+  if (!form.status) {
+    formErrors.value.status = 'Status keanggotaan wajib dipilih'
+    hasError = true
+  }
+  if (emailError.value) {
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   loading.value = true
   try {
     // Kirim hanya kolom yang diedit: `id`/`created_at` dari baris lama tidak
@@ -313,7 +346,7 @@ function removePhoto() {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">NIM</label>
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">NIM <span class="text-error">*</span></label>
                 <UInput
                   :model-value="form.nim"
                   inputmode="numeric"
@@ -321,15 +354,17 @@ function removePhoto() {
                   placeholder="Contoh: 4.33.23.0.00"
                   size="md"
                   class="w-full shadow-sm"
-                  :color="nimError ? 'error' : undefined"
-                  @update:model-value="onNimInput"
+                  :color="formErrors.nim || nimError ? 'error' : undefined"
+                  @update:model-value="(v) => { onNimInput(v); formErrors.nim = '' }"
                 />
-                <p v-if="nimError" class="text-xs text-error mt-1">{{ nimError }}</p>
+                <p v-if="formErrors.nim" class="text-xs text-error mt-1">{{ formErrors.nim }}</p>
+                <p v-else-if="nimError" class="text-xs text-error mt-1">{{ nimError }}</p>
                 <p v-else class="text-xs text-muted mt-1">Hanya angka, otomatis diformat X.XX.XX.X.XX</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Lengkap</label>
-                <UInput v-model="form.nama" placeholder="Nama mahasiswa" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Lengkap <span class="text-error">*</span></label>
+                <UInput v-model="form.nama" placeholder="Nama mahasiswa" size="md" class="w-full shadow-sm" :color="formErrors.nama ? 'error' : undefined" @input="formErrors.nama = ''" />
+                <p v-if="formErrors.nama" class="text-xs text-error mt-1">{{ formErrors.nama }}</p>
               </div>
             </div>
 
@@ -348,9 +383,12 @@ function removePhoto() {
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Status Keanggotaan</label>
-              <USelect v-model="form.status" :items="statusOpts" size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Status Keanggotaan <span class="text-error">*</span></label>
+              <USelect v-model="form.status" :items="statusOpts" placeholder="Pilih status keanggotaan" size="md" class="w-full shadow-sm" :color="formErrors.status ? 'error' : undefined" @update:model-value="formErrors.status = ''" />
+              <p v-if="formErrors.status" class="text-xs text-error mt-1">{{ formErrors.status }}</p>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

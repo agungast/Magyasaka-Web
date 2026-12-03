@@ -8,12 +8,16 @@ const props = withDefaults(defineProps<{
   dateOnly?: boolean
   defaultTime?: string
   ariaLabel?: string
+  disabled?: boolean
+  side?: 'top' | 'bottom'
 }>(), {
   modelValue: '',
   placeholder: 'Pilih tanggal & waktu',
   dateOnly: false,
   defaultTime: '00:00',
-  ariaLabel: undefined
+  ariaLabel: undefined,
+  disabled: false,
+  side: 'bottom'
 })
 
 const emit = defineEmits<{
@@ -23,6 +27,11 @@ const emit = defineEmits<{
 const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
 const open = ref(false)
+
+// Jangan buka popover jika field sedang disabled
+watch(open, (val) => {
+  if (val && props.disabled) open.value = false
+})
 
 // Calendar model: a date-only CalendarDate, or undefined when nothing chosen.
 const dateValue = ref<CalendarDate | undefined>(undefined)
@@ -124,9 +133,17 @@ watch(() => props.modelValue, (v) => {
 </script>
 
 <template>
-  <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'start', sideOffset: 6, collisionPadding: 12 }">
+  <UPopover v-model:open="open" :content="{ side, align: 'start', sideOffset: 6, collisionPadding: 12 }">
     <!-- Trigger: styled like the form's other inputs -->
-    <button type="button" :aria-label="ariaLabel" class="group w-full flex items-center gap-2 rounded-xl border border-default bg-elevated px-3 py-2 text-left text-sm shadow-sm transition-colors hover:border-accented focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20">
+    <button
+      type="button"
+      :aria-label="ariaLabel"
+      :disabled="disabled"
+      class="group w-full flex items-center gap-2 rounded-xl border bg-elevated px-3 py-2 text-left text-sm shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+      :class="disabled
+        ? 'border-default/40 opacity-50 cursor-not-allowed'
+        : 'border-default hover:border-accented'"
+    >
       <UIcon name="i-lucide-calendar" class="text-primary shrink-0" />
       <span class="flex-1 min-w-0 truncate" :class="hasValue ? 'text-default font-medium' : 'text-muted'">
         {{ hasValue ? preview : placeholder }}

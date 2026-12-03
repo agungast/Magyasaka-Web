@@ -20,12 +20,17 @@ const itemsPerPage = 9
 
 const allAlbums = computed(() => albums.value || [])
 
+// Batasi section unggulan; album unggulan selebihnya tetap tampil di daftar bawah.
+const FEATURED_LIMIT = 4
 const featuredAlbums = computed(() =>
-  allAlbums.value.filter((a: any) => a.is_featured)
+  allAlbums.value.filter((a: any) => a.is_featured).slice(0, FEATURED_LIMIT)
 )
 
-// Album unggulan sudah tampil di atas; jangan ulang album yang sama di bawah.
-const otherAlbums = computed(() => allAlbums.value.filter((a: any) => !a.is_featured))
+// Album unggulan yang sudah tampil di atas; jangan ulang album yang sama di bawah.
+const otherAlbums = computed(() => {
+  const shownIds = new Set(featuredAlbums.value.map((a: any) => a.id))
+  return allAlbums.value.filter((a: any) => !shownIds.has(a.id))
+})
 
 const hasFilter = computed(() =>
   !!searchQuery.value.trim() || !!dateFrom.value || !!dateTo.value

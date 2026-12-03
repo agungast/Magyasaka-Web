@@ -11,16 +11,16 @@ const { data: albums, refresh } = useAsyncData('admin-albums', async () => {
   return (data || []) as any[]
 })
 
-const sortBy = ref('tanggal-desc')
+const sortBy = ref('added-desc')
 const filterFeatured = ref('semua')
 const filterYear = ref('semua')
 const searchQuery = ref('')
 
 const sortOpts = [
-  { label: 'Tanggal Kegiatan Terbaru', value: 'tanggal-desc' },
-  { label: 'Tanggal Kegiatan Terlama', value: 'tanggal-asc' },
   { label: 'Terbaru Ditambahkan', value: 'added-desc' },
-  { label: 'Terlama Ditambahkan', value: 'added-asc' }
+  { label: 'Terlama Ditambahkan', value: 'added-asc' },
+  { label: 'Tanggal Kegiatan Terbaru', value: 'tanggal-desc' },
+  { label: 'Tanggal Kegiatan Terlama', value: 'tanggal-asc' }
 ]
 const featuredOpts = [
   { label: 'Semua Album', value: 'semua' },
@@ -71,14 +71,30 @@ const filteredAlbums = computed(() => {
 const { page, total, pagedItems: pagedAlbums } = usePagination(filteredAlbums, 5)
 watch([sortBy, filterFeatured, filterYear, searchQuery], () => { page.value = 1 })
 
+const toast = useToast()
+
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false })
 const loading = ref(false)
 
+const formErrors = ref({ nama: '' })
+
+// Kuota album unggulan yang tampil di halaman Galeri user.
+const FEATURED_LIMIT = 4
+const featuredOthersCount = computed(() =>
+  (albums.value || []).filter((a: any) => a.is_featured && a.id !== editing.value?.id).length
+)
+const featuredLimitReached = computed(() => featuredOthersCount.value >= FEATURED_LIMIT)
+
+function clearErrors() {
+  formErrors.value = { nama: '' }
+}
+
 function openCreate() {
   editing.value = null
   form.value = { nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false }
+  clearErrors()
   modalOpen.value = true
 }
 
@@ -90,14 +106,28 @@ function openEdit(a: any) {
     tanggal_kegiatan: a.tanggal_kegiatan || '',
     is_featured: a.is_featured || false
   }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
+  clearErrors()
+
+  if (!form.value.nama.trim()) {
+    formErrors.value.nama = 'Nama album wajib diisi'
+    toast.add({ title: 'Formulir belum lengkap', description: 'Nama album wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
+  if (form.value.is_featured && featuredLimitReached.value) {
+    toast.add({ title: 'Batas album unggulan tercapai', description: `Maksimal ${FEATURED_LIMIT} album unggulan. Lepas salah satu album unggulan terlebih dahulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   loading.value = true
   try {
     const payload = {
-      nama: form.value.nama,
+      nama: form.value.nama.trim(),
       deskripsi: form.value.deskripsi,
       tanggal_kegiatan: form.value.tanggal_kegiatan || null,
       is_featured: form.value.is_featured
@@ -112,7 +142,7 @@ async function save() {
     modalOpen.value = false
     await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -130,7 +160,7 @@ function confirmDeleteAlbum(a: any) {
   pendingDeleteAction = async () => {
     for (const p of a.photos || []) await removeFromStorage(p.url)
     const { error } = await client.from('albums').delete().eq('id', a.id)
-    if (error) alert(error.message)
+    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     else await refresh()
   }
   deleteModalOpen.value = true
@@ -145,7 +175,7 @@ function confirmDeletePhoto(p: any) {
     const album = albums.value?.find((a: any) => a.id === p.album_id)
     const { error } = await client.from('photos').delete().eq('id', p.id)
     if (error) {
-      alert(error.message)
+      toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
       return
     }
     await removeFromStorage(p.url)
@@ -153,7 +183,7 @@ function confirmDeletePhoto(p: any) {
       const sisa = (album.photos || []).filter((x: any) => x.id !== p.id && !isVideoUrl(x.url))
       const { error: coverError } = await client.from('albums')
         .update({ cover_url: sisa[0]?.url || null } as any).eq('id', album.id)
-      if (coverError) alert(coverError.message)
+      if (coverError) toast.add({ title: 'Gagal memperbarui cover', description: coverError.message, color: 'error', icon: 'i-lucide-circle-x' })
     }
     await refresh()
   }
@@ -167,7 +197,7 @@ async function executeDelete() {
     await pendingDeleteAction()
     deleteModalOpen.value = false
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -195,15 +225,113 @@ function openPhotos(a: any) {
 // Kartu album hanya menampilkan sebagian foto; sisanya lewat tombol "Lihat semua".
 // 7 preview + 1 kotak "tambah" = 2 baris penuh pada grid 4 kolom di mobile.
 const PHOTO_PREVIEW_LIMIT = 7
+// Saat "Lihat semua", media dirender per halaman agar tidak membuka semua foto/video sekaligus (bikin lag).
+const PHOTO_PAGE_SIZE = 16
 const expandedAlbums = ref<string[]>([])
-function previewPhotos(album: any) {
+const albumPages = ref<Record<string, number>>({})
+
+function albumPageCount(album: any) {
+  return Math.max(1, Math.ceil((album.photos?.length || 0) / PHOTO_PAGE_SIZE))
+}
+function albumPage(album: any) {
+  return Math.min(albumPages.value[album.id] || 1, albumPageCount(album))
+}
+function photoOffset(album: any) {
+  return expandedAlbums.value.includes(album.id) ? (albumPage(album) - 1) * PHOTO_PAGE_SIZE : 0
+}
+function previewPhotos(album: any): any[] {
   const photos = album.photos || []
-  return expandedAlbums.value.includes(album.id) ? photos : photos.slice(0, PHOTO_PREVIEW_LIMIT)
+  if (!expandedAlbums.value.includes(album.id)) return photos.slice(0, PHOTO_PREVIEW_LIMIT)
+  const start = (albumPage(album) - 1) * PHOTO_PAGE_SIZE
+  return photos.slice(start, start + PHOTO_PAGE_SIZE)
+}
+function setAlbumPage(album: any, value: number) {
+  albumPages.value = { ...albumPages.value, [album.id]: value }
 }
 function toggleExpand(id: string) {
-  expandedAlbums.value = expandedAlbums.value.includes(id)
-    ? expandedAlbums.value.filter(x => x !== id)
-    : [...expandedAlbums.value, id]
+  if (expandedAlbums.value.includes(id)) {
+    expandedAlbums.value = expandedAlbums.value.filter(x => x !== id)
+  } else {
+    expandedAlbums.value = [...expandedAlbums.value, id]
+    albumPages.value = { ...albumPages.value, [id]: 1 }
+  }
+}
+
+// --- Seleksi foto untuk hapus batch ---
+// selectMode: { [albumId]: true } — album yang sedang dalam mode pilih
+const selectMode = ref<Record<string, boolean>>({})
+// selectedPhotos: { [albumId]: { [photoId]: true } }
+const selectedPhotos = ref<Record<string, Record<string, boolean>>>({})
+
+function isSelectMode(albumId: string) {
+  return !!selectMode.value[albumId]
+}
+function enterSelectMode(albumId: string) {
+  selectMode.value = { ...selectMode.value, [albumId]: true }
+  if (!selectedPhotos.value[albumId]) {
+    selectedPhotos.value = { ...selectedPhotos.value, [albumId]: {} }
+  }
+}
+function exitSelectMode(albumId: string) {
+  const next = { ...selectMode.value }
+  delete next[albumId]
+  selectMode.value = next
+  const nextSel = { ...selectedPhotos.value }
+  delete nextSel[albumId]
+  selectedPhotos.value = nextSel
+}
+function isPhotoSelected(albumId: string, photoId: string) {
+  return !!selectedPhotos.value[albumId]?.[photoId]
+}
+function togglePhotoSelect(albumId: string, photoId: string) {
+  const cur = { ...(selectedPhotos.value[albumId] || {}) }
+  if (cur[photoId]) {
+    delete cur[photoId]
+  } else {
+    cur[photoId] = true
+  }
+  selectedPhotos.value = { ...selectedPhotos.value, [albumId]: cur }
+}
+function selectedCount(albumId: string) {
+  return Object.keys(selectedPhotos.value[albumId] || {}).length
+}
+function selectAll(album: any) {
+  const all: Record<string, boolean> = {}
+  for (const p of (album.photos || [])) all[p.id] = true
+  selectedPhotos.value = { ...selectedPhotos.value, [album.id]: all }
+}
+function clearSelection(albumId: string) {
+  selectedPhotos.value = { ...selectedPhotos.value, [albumId]: {} }
+}
+
+const bulkDeleteLoading = ref(false)
+
+function confirmBulkDelete(album: any) {
+  const ids = Object.keys(selectedPhotos.value[album.id] || {})
+  if (!ids.length) return
+  const photos = (album.photos || []).filter((p: any) => ids.includes(p.id))
+  deleteTitle.value = 'Hapus Foto Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} foto yang dipilih dari album "${album.nama}"? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    bulkDeleteLoading.value = true
+    try {
+      const { error } = await client.from('photos').delete().in('id', ids)
+      if (error) throw error
+      await Promise.all(photos.map((p: any) => removeFromStorage(p.url)))
+      const deletedUrls = new Set(photos.map((p: any) => p.url))
+      if (deletedUrls.has(album.cover_url)) {
+        const sisa = (album.photos || []).filter((p: any) => !ids.includes(p.id) && !isVideoUrl(p.url))
+        const { error: coverError } = await client.from('albums')
+          .update({ cover_url: sisa[0]?.url || null } as any).eq('id', album.id)
+        if (coverError) toast.add({ title: 'Gagal memperbarui cover', description: coverError.message, color: 'error', icon: 'i-lucide-circle-x' })
+      }
+      exitSelectMode(album.id)
+      await refresh()
+    } finally {
+      bulkDeleteLoading.value = false
+    }
+  }
+  deleteModalOpen.value = true
 }
 
 function addFiles(files: FileList | File[] | null) {
@@ -267,7 +395,7 @@ async function startUpload() {
   if (doneInBatch.length) {
     const rows = doneInBatch.map(i => ({ album_id: activeAlbum.value.id, url: i.url as string, caption: null }))
     const { error } = await client.from('photos').insert(rows as any)
-    if (error) alert(error.message)
+    if (error) toast.add({ title: 'Gagal menyimpan foto', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     // Auto-set cover dari foto pertama bila album belum punya cover
     if (!activeAlbum.value.cover_url && imageUrls.length) {
       await client.from('albums').update({ cover_url: imageUrls[0] } as any).eq('id', activeAlbum.value.id)
@@ -279,19 +407,39 @@ async function startUpload() {
 
 async function setCover(albumId: string, url: string) {
   const { error } = await client.from('albums').update({ cover_url: url } as any).eq('id', albumId)
-  if (error) alert(error.message)
-  else await refresh()
+  if (error) {
+    toast.add({ title: 'Gagal memperbarui cover', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
+    return false
+  }
+  await refresh()
+  return true
 }
 
 // Lightbox: admin bisa melihat foto/video ukuran penuh dari album.
 const lightboxOpen = ref(false)
+const lightboxAlbum = ref<any>(null)
 const lightboxPhotos = ref<any[]>([])
 const lightboxIndex = ref(0)
+const lightboxPhoto = computed(() => lightboxPhotos.value[lightboxIndex.value])
 
-function openLightbox(photos: any[], index: number | string) {
-  lightboxPhotos.value = photos || []
+function openLightbox(album: any, index: number | string) {
+  lightboxAlbum.value = album
+  lightboxPhotos.value = album?.photos || []
   lightboxIndex.value = Number(index)
   lightboxOpen.value = true
+}
+
+// Jadikan foto yang sedang dilihat sebagai cover album, tanpa menutup lightbox.
+const coverSaving = ref(false)
+async function setCoverFromLightbox() {
+  if (!lightboxAlbum.value || !lightboxPhoto.value || isVideoUrl(lightboxPhoto.value.url) || coverSaving.value) return
+  coverSaving.value = true
+  try {
+    const url = lightboxPhoto.value.url
+    if (await setCover(lightboxAlbum.value.id, url)) lightboxAlbum.value.cover_url = url
+  } finally {
+    coverSaving.value = false
+  }
 }
 function closeLightbox() {
   lightboxOpen.value = false
@@ -335,39 +483,156 @@ if (import.meta.client) {
       <UCard v-for="album in pagedAlbums" :key="album.id">
         <div class="flex items-start justify-between gap-3 mb-3">
           <div>
-            <h3 class="font-semibold">{{ album.nama }}</h3>
+            <div class="flex items-center gap-2">
+              <h3 class="font-semibold">{{ album.nama }}</h3>
+              <UBadge v-if="album.is_featured" label="Unggulan" icon="i-lucide-star" color="warning" variant="subtle" size="xs" />
+            </div>
             <p class="text-xs text-muted">
               <span v-if="album.tanggal_kegiatan">{{ album.tanggal_kegiatan }} · </span>{{ album.photos?.length || 0 }} foto/video
             </p>
             <p class="text-sm text-muted">{{ album.deskripsi }}</p>
           </div>
           <div class="flex gap-1">
+            <UButton
+              v-if="(album.photos?.length || 0) > 0"
+              size="xs"
+              variant="ghost"
+              :color="isSelectMode(album.id) ? 'primary' : 'neutral'"
+              :icon="isSelectMode(album.id) ? 'i-lucide-square-check' : 'i-lucide-square-dashed-mouse-pointer'"
+              :title="isSelectMode(album.id) ? 'Keluar mode pilih' : 'Pilih foto'"
+              :aria-label="isSelectMode(album.id) ? 'Keluar mode pilih' : 'Pilih foto'"
+              @click="isSelectMode(album.id) ? exitSelectMode(album.id) : enterSelectMode(album.id)"
+            />
             <UButton size="xs" variant="ghost" icon="i-lucide-images" @click="openPhotos(album)" />
             <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(album)" />
             <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDeleteAlbum(album)" />
           </div>
         </div>
+
         <div class="grid grid-cols-4 gap-2 lg:grid-cols-8">
-          <div v-for="(p, pi) in previewPhotos(album)" :key="p.id" class="relative group aspect-square">
-            <video v-if="isVideoUrl(p.url)" :src="p.url" class="w-full h-full object-cover rounded cursor-zoom-in" preload="metadata" muted @click="openLightbox(album.photos, pi)" />
-            <img v-else :src="p.url" class="w-full h-full object-cover rounded cursor-zoom-in" @click="openLightbox(album.photos, pi)" />
-            <!-- Hanya ditampilkan pada gambar yang belum jadi thumbnail; yang aktif diberi badge Cover. -->
-            <button
-              v-if="!isVideoUrl(p.url) && p.url !== album.cover_url"
-              class="absolute top-1 left-1 bg-primary/80 hover:bg-primary text-white rounded-full p-1 text-[10px] opacity-100 md:opacity-0 md:group-hover:opacity-100"
-              title="Jadikan thumbnail album"
-              aria-label="Jadikan thumbnail album"
-              @click="setCover(album.id, p.url)"
-            >
-              <UIcon name="i-lucide-star" class="text-[10px]" />
-            </button>
-            <span v-if="p.url === album.cover_url" class="absolute top-1 left-1 bg-primary text-white rounded-full px-1.5 py-0.5 text-[10px]">Cover</span>
-            <button class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 md:w-4 md:h-4 text-xs flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100" aria-label="Hapus foto" @click="confirmDeletePhoto(p)">×</button>
+          <div
+            v-for="(p, pi) in previewPhotos(album)"
+            :key="p.id"
+            class="relative group aspect-square"
+            :class="isSelectMode(album.id) ? 'cursor-pointer' : ''"
+            @click="isSelectMode(album.id) ? togglePhotoSelect(album.id, p.id) : undefined"
+          >
+            <!-- Media -->
+            <video
+              v-if="isVideoUrl(p.url)"
+              :src="p.url"
+              class="w-full h-full object-cover rounded transition-opacity"
+              :class="isSelectMode(album.id) ? '' : 'cursor-zoom-in'"
+              preload="metadata"
+              muted
+              @click.stop="isSelectMode(album.id) ? togglePhotoSelect(album.id, p.id) : openLightbox(album, photoOffset(album) + pi)"
+            />
+            <img
+              v-else
+              :src="p.url"
+              class="w-full h-full object-cover rounded transition-opacity"
+              :class="isSelectMode(album.id) ? '' : 'cursor-zoom-in'"
+              @click.stop="isSelectMode(album.id) ? togglePhotoSelect(album.id, p.id) : openLightbox(album, photoOffset(album) + pi)"
+            />
+
+            <!-- Overlay seleksi — pointer-events-none agar tidak memblok klik ke wrapper -->
+            <template v-if="isSelectMode(album.id)">
+              <div
+                class="absolute inset-0 rounded pointer-events-none transition-colors"
+                :class="isPhotoSelected(album.id, p.id) ? 'bg-primary/30 ring-2 ring-primary ring-inset' : 'bg-black/0 hover:bg-black/20'"
+              />
+              <div
+                class="absolute top-1.5 left-1.5 w-5 h-5 rounded-full border-2 flex items-center justify-center pointer-events-none transition-colors shadow-sm"
+                :class="isPhotoSelected(album.id, p.id) ? 'bg-primary border-primary' : 'bg-black/30 border-white/70'"
+              >
+                <UIcon v-if="isPhotoSelected(album.id, p.id)" name="i-lucide-check" class="text-white w-3 h-3" />
+              </div>
+            </template>
+
+            <!-- Tombol cover & badge (hanya di luar mode pilih) -->
+            <template v-else>
+              <button
+                v-if="!isVideoUrl(p.url) && p.url !== album.cover_url"
+                class="absolute top-1 left-1 bg-primary/80 hover:bg-primary text-white rounded-full p-1 text-[10px] opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                title="Jadikan thumbnail album"
+                aria-label="Jadikan thumbnail album"
+                @click="setCover(album.id, p.url)"
+              >
+                <UIcon name="i-lucide-star" class="text-[10px]" />
+              </button>
+              <span v-if="p.url === album.cover_url" class="absolute top-1 left-1 bg-primary text-white rounded-full px-1.5 py-0.5 text-[10px]">Cover</span>
+              <button
+                class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 md:w-4 md:h-4 text-xs flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                aria-label="Hapus foto"
+                @click="confirmDeletePhoto(p)"
+              >×</button>
+            </template>
           </div>
-          <button class="aspect-square border border-dashed border-default rounded flex items-center justify-center" aria-label="Tambah foto/video" @click="openPhotos(album)">
+
+          <!-- Tombol tambah (sembunyikan saat mode pilih) -->
+          <button
+            v-if="!isSelectMode(album.id)"
+            class="aspect-square border border-dashed border-default rounded flex items-center justify-center hover:border-primary/50 hover:text-primary transition-colors"
+            aria-label="Tambah foto/video"
+            @click="openPhotos(album)"
+          >
             <UIcon name="i-lucide-plus" />
           </button>
         </div>
+
+        <!-- Pagination dalam album saat "Lihat semua" -->
+        <div
+          v-if="expandedAlbums.includes(album.id) && albumPageCount(album) > 1"
+          class="mt-3 flex flex-col sm:flex-row items-center justify-between gap-2"
+        >
+          <p class="text-xs text-muted">
+            Halaman {{ albumPage(album) }} dari {{ albumPageCount(album) }} · {{ album.photos.length }} foto/video
+          </p>
+          <UPagination
+            :page="albumPage(album)"
+            :total="album.photos.length"
+            :items-per-page="PHOTO_PAGE_SIZE"
+            size="sm"
+            @update:page="setAlbumPage(album, $event)"
+          />
+        </div>
+
+        <!-- Toolbar seleksi -->
+        <div
+          v-if="isSelectMode(album.id)"
+          class="mt-3 flex items-center gap-2 flex-wrap p-2.5 rounded-xl bg-default/60 border border-default/40"
+        >
+          <span class="text-xs font-semibold text-default mr-1">
+            {{ selectedCount(album.id) }} dipilih
+          </span>
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            label="Pilih Semua"
+            icon="i-lucide-check-check"
+            @click="selectAll(album)"
+          />
+          <UButton
+            size="xs"
+            variant="ghost"
+            color="neutral"
+            label="Batal Pilih"
+            icon="i-lucide-x"
+            @click="clearSelection(album.id)"
+          />
+          <UButton
+            size="xs"
+            color="error"
+            variant="solid"
+            :disabled="selectedCount(album.id) === 0"
+            :label="`Hapus ${selectedCount(album.id) > 0 ? selectedCount(album.id) + ' Foto' : 'Terpilih'}`"
+            icon="i-lucide-trash-2"
+            class="ml-auto"
+            @click="confirmBulkDelete(album)"
+          />
+        </div>
+
         <UButton
           v-if="(album.photos?.length || 0) > PHOTO_PREVIEW_LIMIT"
           size="xs"
@@ -405,8 +670,9 @@ if (import.meta.client) {
           <!-- Form Fields -->
           <div class="space-y-4">
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Album</label>
-              <UInput v-model="form.nama" placeholder="Contoh: Makrab Magyasaka 2024" size="md" class="w-full shadow-sm" />
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nama Album <span class="text-error">*</span></label>
+              <UInput v-model="form.nama" placeholder="Contoh: Makrab Magyasaka 2024" size="md" class="w-full shadow-sm" :color="formErrors.nama ? 'error' : undefined" @input="formErrors.nama = ''" />
+              <p v-if="formErrors.nama" class="text-xs text-error mt-1">{{ formErrors.nama }}</p>
             </div>
 
             <div>
@@ -416,18 +682,27 @@ if (import.meta.client) {
 
             <div>
               <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tanggal Kegiatan</label>
-              <DateTimeField v-model="form.tanggal_kegiatan" date-only placeholder="Pilih tanggal kegiatan" />
+              <DateTimeField v-model="form.tanggal_kegiatan" date-only side="top" placeholder="Pilih tanggal kegiatan" />
             </div>
 
             <div class="p-3.5 rounded-xl bg-default/40 border border-default/30">
-              <label class="flex items-center gap-3 text-sm cursor-pointer select-none">
-                <UCheckbox v-model="form.is_featured" />
+              <label
+                class="flex items-center gap-3 text-sm select-none"
+                :class="!form.is_featured && featuredLimitReached ? 'cursor-not-allowed' : 'cursor-pointer'"
+              >
+                <UCheckbox v-model="form.is_featured" :disabled="!form.is_featured && featuredLimitReached" />
                 <div>
                   <p class="font-medium text-default text-xs sm:text-sm">Tampilkan di Beranda (Album Unggulan)</p>
                   <p class="text-xs text-muted">Album ini akan disorot pada halaman beranda utama</p>
                 </div>
               </label>
+              <p v-if="!form.is_featured && featuredLimitReached" class="mt-2 text-xs text-warning flex items-center gap-1.5">
+                <UIcon name="i-lucide-triangle-alert" class="shrink-0" />
+                Batas {{ FEATURED_LIMIT }} album unggulan sudah tercapai. Lepas centang album unggulan lain terlebih dahulu.
+              </p>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->
@@ -441,7 +716,7 @@ if (import.meta.client) {
 
     <UModal v-model:open="photoModal">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
@@ -510,17 +785,20 @@ if (import.meta.client) {
       <div
         v-if="lightboxOpen && lightboxPhotos.length"
         class="lightbox-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pratinjau media album"
         @click.self="closeLightbox"
       >
-        <button class="absolute top-4 right-4 z-10 text-white/70 hover:text-white p-2" @click="closeLightbox">
+        <button class="absolute top-4 right-4 z-10 text-white/70 hover:text-white p-2" aria-label="Tutup pratinjau" @click="closeLightbox">
           <UIcon name="i-lucide-x" class="text-2xl" />
         </button>
 
-        <button v-if="lightboxIndex > 0" class="absolute left-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2" @click="prevPhoto">
+        <button v-if="lightboxIndex > 0" class="absolute left-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2" aria-label="Foto/video sebelumnya" @click="prevPhoto">
           <UIcon name="i-lucide-chevron-left" class="text-3xl" />
         </button>
 
-        <button v-if="lightboxIndex < lightboxPhotos.length - 1" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2" @click="nextPhoto">
+        <button v-if="lightboxIndex < lightboxPhotos.length - 1" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2" aria-label="Foto/video berikutnya" @click="nextPhoto">
           <UIcon name="i-lucide-chevron-right" class="text-3xl" />
         </button>
 
@@ -545,6 +823,29 @@ if (import.meta.client) {
 
         <div class="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
           {{ lightboxIndex + 1 }} / {{ lightboxPhotos.length }}
+        </div>
+
+        <!-- Jadikan cover langsung dari lightbox -->
+        <div class="absolute bottom-16 right-4 z-10 sm:bottom-4">
+          <span
+            v-if="lightboxPhoto && lightboxPhoto.url === lightboxAlbum?.cover_url"
+            class="flex items-center gap-2 rounded-full bg-primary/30 text-white px-4 py-2.5 text-sm font-semibold"
+            role="status"
+          >
+            <UIcon name="i-lucide-star" class="text-lg" />
+            Cover album
+          </span>
+          <UButton
+            v-else-if="lightboxPhoto && !isVideoUrl(lightboxPhoto.url)"
+            size="lg"
+            color="primary"
+            icon="i-lucide-star"
+            label="Jadikan cover"
+            :loading="coverSaving"
+            class="rounded-full shadow-lg"
+            aria-label="Jadikan foto ini sebagai cover album"
+            @click="setCoverFromLightbox"
+          />
         </div>
       </div>
     </Teleport>

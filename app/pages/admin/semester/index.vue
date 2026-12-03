@@ -48,50 +48,65 @@ const filteredSemesters = computed(() => {
   return list.sort((a: any, b: any) => sortBy.value === 'nomor-desc' ? Number(b.nomor) - Number(a.nomor) : Number(a.nomor) - Number(b.nomor))
 })
 
-const form = ref<{ nomor?: number; tipe: string; tahun_ajaran: string }>({
-  nomor: 1,
-  tipe: 'Ganjil',
+const toast = useToast()
+
+const form = ref<{ nomor: number | undefined; tipe: string; tahun_ajaran: string }>({
+  nomor: undefined,
+  tipe: '',
   tahun_ajaran: ''
 })
 const loading = ref(false)
 
+const formErrors = ref({ nomor: '', tipe: '', tahun_ajaran: '' })
+
+function clearErrors() {
+  formErrors.value = { nomor: '', tipe: '', tahun_ajaran: '' }
+}
+
 const nomorOpts = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ label: `Sem ${n}`, value: n }))
-
-// Tahun ajaran: Sem 1 = 2023/2024, Sem 2 = 2024/2025, …  (formulasi: `${2022 + n}/${2023 + n}`)
-function defaultTahun(nomor: number): string {
-  return `${2022 + nomor}/${2023 + nomor}`
-}
-
-function nomorToTip(nomor: number): string {
-  return nomor % 2 === 0 ? 'Genap' : 'Ganjil'
-}
+const tipeSelectOpts = ['Ganjil', 'Genap'].map(t => ({ label: t, value: t }))
+const tahunAjaranOpts = ['2023/2024', '2024/2025', '2025/2026', '2026/2027', '2027/2028'].map(t => ({ label: t, value: t }))
 
 function openCreate() {
   editing.value = null
-  form.value = {
-    nomor: 1,
-    tipe: nomorToTip(1),
-    tahun_ajaran: defaultTahun(1)
-  }
+  form.value = { nomor: undefined, tipe: '', tahun_ajaran: '' }
+  clearErrors()
   modalOpen.value = true
 }
 
 function openEdit(s: any) {
   editing.value = s
-  form.value = {
-    nomor: s.nomor,
-    tipe: s.tipe,
-    tahun_ajaran: s.tahun_ajaran
-  }
+  form.value = { nomor: s.nomor, tipe: s.tipe, tahun_ajaran: s.tahun_ajaran }
+  clearErrors()
   modalOpen.value = true
 }
 
 async function save() {
-  if (!form.value.nomor || !form.value.tahun_ajaran) return alert('Semester dan tahun ajaran wajib.')
+  clearErrors()
+  let hasError = false
+
+  if (!form.value.nomor) {
+    formErrors.value.nomor = 'Nomor semester wajib dipilih'
+    hasError = true
+  }
+  if (!form.value.tipe) {
+    formErrors.value.tipe = 'Tipe perkuliahan wajib dipilih'
+    hasError = true
+  }
+  if (!form.value.tahun_ajaran) {
+    formErrors.value.tahun_ajaran = 'Tahun ajaran wajib dipilih'
+    hasError = true
+  }
+
+  if (hasError) {
+    toast.add({ title: 'Formulir belum lengkap', description: 'Lengkapi semua field yang wajib diisi sebelum menyimpan.', color: 'warning', icon: 'i-lucide-triangle-alert' })
+    return
+  }
+
   loading.value = true
   try {
     const payload = {
-      nomor: form.value.nomor,
+      nomor: form.value.nomor as number,
       tipe: form.value.tipe,
       tahun_ajaran: form.value.tahun_ajaran
     }
@@ -104,8 +119,8 @@ async function save() {
     }
     modalOpen.value = false
     await refresh()
-  } catch {
-    alert('Gagal menyimpan semester.')
+  } catch (e: any) {
+    toast.add({ title: 'Gagal menyimpan', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     loading.value = false
   }
@@ -124,24 +139,21 @@ async function executeDelete() {
   if (!selectedSemester.value) return
   deleteLoading.value = true
   try {
-    // FK schedules.semester_id memakai ON DELETE SET NULL. Jadwal yang
-    // "tersimpan" tanpa semester tidak muncul di filter mana pun, jadi tolak.
     const { count, error: countError } = await client.from('schedules')
       .select('id', { count: 'exact', head: true })
       .eq('semester_id', selectedSemester.value.id)
     if (countError) throw countError
     if (count) {
-      alert(`Semester ini masih punya ${count} jadwal. Pindahkan atau hapus jadwalnya dulu.`)
+      toast.add({ title: 'Tidak bisa dihapus', description: `Semester ini masih punya ${count} jadwal. Pindahkan atau hapus jadwalnya dulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
+      deleteModalOpen.value = false
       return
     }
     const { error } = await client.from('semesters').delete().eq('id', selectedSemester.value.id)
-    if (error) alert(error.message)
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    if (error) throw error
+    deleteModalOpen.value = false
+    await refresh()
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -218,20 +230,25 @@ async function executeDelete() {
           <div class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nomor Semester</label>
-                <USelect v-model="form.nomor" :items="nomorOpts" placeholder="Pilih Semester" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Nomor Semester <span class="text-error">*</span></label>
+                <USelect v-model="form.nomor" :items="nomorOpts" placeholder="Pilih nomor semester" size="md" class="w-full shadow-sm" :color="formErrors.nomor ? 'error' : undefined" @update:model-value="formErrors.nomor = ''" />
+                <p v-if="formErrors.nomor" class="text-xs text-error mt-1">{{ formErrors.nomor }}</p>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tipe Perkuliahan</label>
-                <USelect v-model="form.tipe" :items="tipeOpts" size="md" class="w-full shadow-sm" />
+                <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tipe Perkuliahan <span class="text-error">*</span></label>
+                <USelect v-model="form.tipe" :items="tipeSelectOpts" placeholder="Pilih tipe perkuliahan" size="md" class="w-full shadow-sm" :color="formErrors.tipe ? 'error' : undefined" @update:model-value="formErrors.tipe = ''" />
+                <p v-if="formErrors.tipe" class="text-xs text-error mt-1">{{ formErrors.tipe }}</p>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tahun Ajaran</label>
-              <USelect v-model="form.tahun_ajaran" :items="['2023/2024', '2024/2025', '2025/2026', '2026/2027', '2027/2028']" size="md" class="w-full shadow-sm" />
-              <p class="text-xs text-muted mt-1.5">Format tahun akademik perkuliahan angkatan</p>
+              <label class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Tahun Ajaran <span class="text-error">*</span></label>
+              <USelect v-model="form.tahun_ajaran" :items="tahunAjaranOpts" placeholder="Pilih tahun ajaran" size="md" class="w-full shadow-sm" :color="formErrors.tahun_ajaran ? 'error' : undefined" @update:model-value="formErrors.tahun_ajaran = ''" />
+              <p v-if="formErrors.tahun_ajaran" class="text-xs text-error mt-1">{{ formErrors.tahun_ajaran }}</p>
+              <p v-else class="text-xs text-muted mt-1.5">Format tahun akademik perkuliahan angkatan</p>
             </div>
+
+            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->
