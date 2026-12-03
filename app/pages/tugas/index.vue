@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useAssignments } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
+import { assignmentTypeIcons, assignmentTypeColors } from '~/utils/assignment'
 import { deadlineInfo, effectiveDate, formatDateTime, isPastDue } from '~/utils/date'
 // Fase 2: Daftar Tugas & Ujian
 useSeoMeta({ title: 'Tugas & Ujian - Magyasaka' })
@@ -105,30 +106,21 @@ function resetFilters() {
 }
 
 const upcomingExams = computed(() =>
-  (assignments.value || []).filter((a: any) =>
-    ['uts', 'uas'].includes(a.tipe) && !!effectiveDate(a) && !isPastDue(a)
-  )
+  (assignments.value || [])
+    .filter((a: any) =>
+      ['uts', 'uas'].includes(a.tipe) && !!effectiveDate(a) && !isPastDue(a)
+    )
+    .sort((a: any, b: any) => {
+      const dateA = new Date(effectiveDate(a) || 0).getTime()
+      const dateB = new Date(effectiveDate(b) || 0).getTime()
+      return dateA - dateB
+    })
+    .slice(0, 4)
 )
 
 // Satu sumber label/warna badge tenggat, dibandingkan per hari kalender.
 const deadlineLabel = (a: any) => deadlineInfo(effectiveDate(a)).label
 const deadlineColor = (a: any) => deadlineInfo(effectiveDate(a)).color
-
-const tipeIcon: Record<string, string> = {
-  tugas: 'i-lucide-file-text',
-  uts: 'i-lucide-file-warning',
-  uas: 'i-lucide-file-warning',
-  tubes: 'i-lucide-file-text',
-  praktikum: 'i-lucide-flask-conical'
-}
-
-const tipeColor: Record<string, string> = {
-  tugas: '#6366f1',
-  uts: '#f43f5e',
-  uas: '#ef4444',
-  tubes: '#f59e0b',
-  praktikum: '#10b981'
-}
 </script>
 
 <template>
@@ -158,21 +150,39 @@ const tipeColor: Record<string, string> = {
           class="card-hover cursor-pointer"
           @click="openDetail(exam)"
         >
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center shrink-0">
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center shrink-0 mt-0.5">
               <UIcon name="i-lucide-file-warning" class="text-2xl text-error" />
             </div>
-            <div class="flex-1">
-              <p class="font-bold text-sm">{{ exam.judul }}</p>
-              <p class="text-xs text-muted">{{ exam.mata_kuliah }}</p>
-              <div class="flex items-center gap-2 mt-1">
-                <UBadge :label="deadlineLabel(exam)" :color="deadlineColor(exam)" variant="subtle" size="xs" />
-                <span class="text-xs text-muted">{{ formatDateTime(effectiveDate(exam)) }}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-bold text-sm">{{ exam.judul }}</p>
+                  <p class="text-xs text-muted">{{ exam.mata_kuliah }}</p>
+                </div>
+                <UBadge :label="deadlineLabel(exam)" :color="deadlineColor(exam)" variant="subtle" size="xs" class="shrink-0" />
               </div>
-              <p v-if="exam.ruangan_ujian" class="text-xs text-muted flex items-center gap-1 mt-1">
-                <UIcon name="i-lucide-map-pin" />
-                {{ exam.ruangan_ujian }}
-              </p>
+              <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                <span class="text-xs text-muted flex items-center gap-1">
+                  <UIcon name="i-lucide-clock" />
+                  {{ formatDateTime(effectiveDate(exam)) }}
+                </span>
+                <span v-if="exam.ruangan_ujian" class="text-xs text-muted flex items-center gap-1">
+                  <UIcon name="i-lucide-map-pin" />
+                  {{ exam.ruangan_ujian }}
+                </span>
+              </div>
+              <div v-if="exam.deskripsi" class="mt-2 pt-2 border-t border-default text-xs text-muted space-y-1">
+                <template v-for="(block, bi) in parseDescription(exam.deskripsi)" :key="bi">
+                  <ul v-if="block.type === 'ul'" class="list-disc pl-4 space-y-1">
+                    <li v-for="(item, ii) in block.items" :key="ii">{{ item }}</li>
+                  </ul>
+                  <ol v-else-if="block.type === 'ol'" class="list-decimal pl-4 space-y-1">
+                    <li v-for="(item, ii) in block.items" :key="ii">{{ item }}</li>
+                  </ol>
+                  <p v-else class="whitespace-pre-wrap">{{ block.text }}</p>
+                </template>
+              </div>
             </div>
           </div>
         </UCard>
@@ -214,9 +224,9 @@ const tipeColor: Record<string, string> = {
           <!-- Icon -->
           <div
             class="accent w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-            :style="{ '--accent': tipeColor[task.tipe || 'tugas'] || '#6366f1' }"
+            :style="{ '--accent': assignmentTypeColors[task.tipe || 'tugas'] || '#6366f1' }"
           >
-            <UIcon :name="tipeIcon[task.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-lg" />
+            <UIcon :name="assignmentTypeIcons[task.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-lg" />
           </div>
 
           <!-- Content -->
@@ -239,7 +249,7 @@ const tipeColor: Record<string, string> = {
             <div class="flex flex-wrap items-center gap-2 mt-2">
               <span
                 class="accent inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium"
-                :style="{ '--accent': tipeColor[task.tipe || 'tugas'] || '#6366f1' }"
+                :style="{ '--accent': assignmentTypeColors[task.tipe || 'tugas'] || '#6366f1' }"
               >{{ tipeLabel(task.tipe) }}</span>
               <span v-if="effectiveDate(task)" class="text-xs text-muted flex items-center gap-1">
                 <UIcon name="i-lucide-clock" />
@@ -299,7 +309,7 @@ const tipeColor: Record<string, string> = {
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
-                <UIcon :name="tipeIcon[detailTask?.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-xl" />
+                <UIcon :name="assignmentTypeIcons[detailTask?.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-xl" />
               </div>
               <div>
                 <h3 class="font-bold text-lg text-default leading-snug">{{ detailTask?.judul }}</h3>
@@ -313,7 +323,7 @@ const tipeColor: Record<string, string> = {
           <div class="space-y-4">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="accent inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :style="{ '--accent': tipeColor[detailTask?.tipe || 'tugas'] || '#6366f1' }">
+                <span class="accent inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium" :style="{ '--accent': assignmentTypeColors[detailTask?.tipe || 'tugas'] || '#6366f1' }">
                   {{ tipeLabel(detailTask?.tipe) }}
                 </span>
                 <span v-if="effectiveDate(detailTask)" class="text-xs text-muted flex items-center gap-1">

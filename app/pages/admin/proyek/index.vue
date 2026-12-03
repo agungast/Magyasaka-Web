@@ -5,6 +5,7 @@ import { useGalleryUpload, isImageFile, isVideoFile, isVideoUrl, type UploadItem
 useSeoMeta({ title: 'Kelola Proyek - Admin Magyasaka' })
 
 const client = useSupabaseClient()
+const toast = useToast()
 const { data: items, refresh } = useAsyncData('admin-projects', async () => {
   const { data, error } = await client.from('projects').select('*').order('created_at', { ascending: false })
   if (error) throw error
@@ -68,7 +69,40 @@ const filteredItems = computed(() => {
 })
 
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
-watch([sortBy, filterKategori, filterHighlighted, searchQuery], () => { page.value = 1 })
+watch([sortBy, filterKategori, filterHighlighted, searchQuery], () => { page.value = 1; clearSelection() })
+
+// --- Seleksi proyek untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => pagedItems.value.map((p: any) => p.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
@@ -144,29 +178,53 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedProject = ref<any>(null)
+const deleteTitle = ref('Hapus Proyek Karya')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus proyek ini? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(p: any) {
-  selectedProject.value = p
+  deleteTitle.value = 'Hapus Proyek Karya'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus proyek '${p.nama}'? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('projects').delete().eq('id', p.id)
+    if (error) throw error
+    if (p.thumbnail_url) await removeFromStorage(p.thumbnail_url)
+    if (p.demo_url) await removeFromStorage(p.demo_url)
+    for (const url of p.screenshots || []) await removeFromStorage(url)
+    selectedIds.value = omitKey(selectedIds.value, p.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  const projects = (items.value || []).filter((p: any) => ids.includes(p.id))
+  const mediaUrls = projects
+    .flatMap((p: any) => [p.thumbnail_url, p.demo_url, ...(Array.isArray(p.screenshots) ? p.screenshots : [])])
+    .filter(Boolean) as string[]
+  deleteTitle.value = 'Hapus Proyek Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} proyek yang dipilih? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('projects').delete().in('id', ids)
+    if (error) throw error
+    for (const url of mediaUrls) await removeFromStorage(url)
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedProject.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await client.from('projects').delete().eq('id', selectedProject.value.id)
-    if (error) alert(error.message)
-    else {
-      if (selectedProject.value.thumbnail_url) await removeFromStorage(selectedProject.value.thumbnail_url)
-      if (selectedProject.value.demo_url) await removeFromStorage(selectedProject.value.demo_url)
-      for (const url of selectedProject.value.screenshots || []) await removeFromStorage(url)
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -258,7 +316,13 @@ function removeScreenshot(i: number) {
       <USelect v-model="filterKategori" :items="kategoriFilterOpts" size="sm" class="sm:w-44" aria-label="Filter kategori" />
       <USelect v-model="filterHighlighted" :items="highlightedOpts" size="sm" class="sm:w-44" aria-label="Filter status unggulan" />
       <UInput v-model="searchQuery" placeholder="Cari nama, teknologi, atau anggota..." size="sm" class="sm:w-64" aria-label="Cari proyek" />
-      <p class="text-xs text-muted sm:ml-auto">{{ total }} proyek</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ total }} proyek</p>
+        <template v-if="selectedCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
@@ -266,6 +330,13 @@ function removeScreenshot(i: number) {
         <table class="w-full table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua proyek di halaman ini"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2">Nama</th>
               <th class="w-40 text-left py-2 pr-2">Kategori</th>
               <th class="w-32 text-left py-2">Selesai</th>
@@ -274,7 +345,19 @@ function removeScreenshot(i: number) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in pagedItems" :key="p.id" class="border-b border-default/50">
+            <tr
+              v-for="p in pagedItems"
+              :key="p.id"
+              class="border-b border-default/50"
+              :class="isSelected(p.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(p.id)"
+                  :aria-label="`Pilih proyek ${p.nama}`"
+                  @update:model-value="toggleSelected(p.id)"
+                />
+              </td>
               <td class="py-2 pr-8">
                 <p class="truncate" :title="p.nama">{{ p.nama }}</p>
               </td>
@@ -287,7 +370,7 @@ function removeScreenshot(i: number) {
               </td>
             </tr>
             <tr v-if="!pagedItems.length">
-              <td colspan="5" class="py-6 text-center text-sm text-muted">
+              <td colspan="6" class="py-6 text-center text-sm text-muted">
                 {{ items?.length ? 'Tidak ada proyek yang cocok dengan filter atau pencarian.' : 'Belum ada proyek.' }}
               </td>
             </tr>
@@ -471,8 +554,8 @@ function removeScreenshot(i: number) {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Proyek Karya"
-      :description="`Apakah Anda yakin ingin menghapus proyek '${selectedProject?.nama || ''}'? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

@@ -49,7 +49,43 @@ const filteredItems = computed(() => {
 })
 
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
-watch([sortBy, filterKategori, filterPinned, searchQuery], () => { page.value = 1 })
+watch([sortBy, filterKategori, filterPinned, searchQuery], () => {
+  page.value = 1
+  clearSelection()
+})
+
+// --- Seleksi pengumuman untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => pagedItems.value.map((a: any) => a.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
 
 const toast = useToast()
 
@@ -135,24 +171,43 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedAnnouncement = ref<any>(null)
+const deleteTitle = ref('Hapus Pengumuman')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus pengumuman ini? Tindakan ini bersifat permanen.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(a: any) {
-  selectedAnnouncement.value = a
+  deleteTitle.value = 'Hapus Pengumuman'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus pengumuman '${a.judul}'? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('announcements').delete().eq('id', a.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, a.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Pengumuman Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} pengumuman yang dipilih? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('announcements').delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedAnnouncement.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await client.from('announcements').delete().eq('id', selectedAnnouncement.value.id)
-    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
     toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
@@ -177,7 +232,20 @@ async function executeDelete() {
       <USelect v-model="filterKategori" :items="kategoriFilterOpts" size="sm" class="sm:w-48" aria-label="Filter kategori" />
       <USelect v-model="filterPinned" :items="pinnedOpts" size="sm" class="sm:w-44" aria-label="Filter pinned" />
       <UInput v-model="searchQuery" placeholder="Cari judul, isi, atau penulis..." size="sm" class="sm:w-64" aria-label="Cari pengumuman" />
-      <p class="text-xs text-muted sm:ml-auto">{{ total }} pengumuman</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ total }} pengumuman</p>
+        <template v-if="selectedCount">
+          <UButton
+            size="xs"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-trash-2"
+            :label="`Hapus ${selectedCount} Terpilih`"
+            @click="confirmBulkDelete"
+          />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
@@ -185,6 +253,13 @@ async function executeDelete() {
         <table class="w-full min-w-160 table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua pengumuman di halaman ini"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2 pr-8">Judul</th>
               <th class="w-28 text-left py-2 pr-4">Kategori</th>
               <th class="w-24 text-left py-2">Pinned</th>
@@ -192,7 +267,19 @@ async function executeDelete() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
+            <tr
+              v-for="a in pagedItems"
+              :key="a.id"
+              class="border-b border-default/50"
+              :class="isSelected(a.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(a.id)"
+                  :aria-label="`Pilih pengumuman ${a.judul}`"
+                  @update:model-value="toggleSelected(a.id)"
+                />
+              </td>
               <td class="py-2 pr-8">
                 <p class="font-medium truncate">{{ a.judul }}</p>
                 <p class="text-xs text-muted truncate">{{ a.konten }}</p>
@@ -205,7 +292,7 @@ async function executeDelete() {
               </td>
             </tr>
             <tr v-if="!pagedItems.length">
-              <td colspan="4" class="py-6 text-center text-sm text-muted">
+              <td colspan="5" class="py-6 text-center text-sm text-muted">
                 {{ items?.length ? 'Tidak ada pengumuman yang cocok dengan filter atau pencarian.' : 'Belum ada pengumuman.' }}
               </td>
             </tr>
@@ -293,8 +380,8 @@ async function executeDelete() {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Pengumuman"
-      :description="`Apakah Anda yakin ingin menghapus pengumuman '${selectedAnnouncement?.judul || ''}'? Tindakan ini bersifat permanen dan tidak dapat dibatalkan.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

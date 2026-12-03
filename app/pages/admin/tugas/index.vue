@@ -87,7 +87,40 @@ const filteredItems = computed(() => {
 })
 
 const { page, itemsPerPage, total, pagedItems } = usePagination(filteredItems)
-watch([sortBy, filterTipe, filterMataKuliah, filterStatus, searchQuery], () => { page.value = 1 })
+watch([sortBy, filterTipe, filterMataKuliah, filterStatus, searchQuery], () => { page.value = 1; clearSelection() })
+
+// --- Seleksi tugas/ujian untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => pagedItems.value.map((a: any) => a.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
 
 const toast = useToast()
 
@@ -208,24 +241,43 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedAssignment = ref<any>(null)
+const deleteTitle = ref('Hapus Tugas / Ujian')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus data ini? Tindakan ini bersifat permanen.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(a: any) {
-  selectedAssignment.value = a
+  deleteTitle.value = 'Hapus Tugas / Ujian'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus data '${a.judul}' (${a.mata_kuliah})? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('assignments').delete().eq('id', a.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, a.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Tugas / Ujian Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} tugas/ujian yang dipilih? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('assignments').delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedAssignment.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await client.from('assignments').delete().eq('id', selectedAssignment.value.id)
-    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
     toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
@@ -263,17 +315,31 @@ function formatDateTime(value: string | null | undefined) {
       <USelect v-model="filterMataKuliah" :items="mataKuliahOpts" size="sm" class="sm:w-52" aria-label="Filter mata kuliah" />
       <USelect v-model="filterStatus" :items="statusOpts" size="sm" class="sm:w-44" aria-label="Filter status tenggat" />
       <UInput v-model="searchQuery" placeholder="Cari judul, mata kuliah, atau ruangan..." size="sm" class="sm:w-64" aria-label="Cari tugas atau ujian" />
-      <p class="text-xs text-muted sm:ml-auto">{{ total }} tugas/ujian</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ total }} tugas/ujian</p>
+        <template v-if="selectedCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
       <!-- Mobile: kartu per tugas/ujian -->
       <div class="space-y-3 md:hidden">
-        <div v-for="a in pagedItems" :key="a.id" class="rounded-lg border border-default p-3">
+        <div v-for="a in pagedItems" :key="a.id" class="rounded-lg border border-default p-3" :class="isSelected(a.id) ? 'bg-primary/5' : ''">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="font-medium wrap-break-words">{{ a.judul }}</p>
-              <p class="text-xs text-muted wrap-break-words">{{ a.mata_kuliah }}</p>
+            <div class="flex min-w-0 items-start gap-2">
+              <UCheckbox
+                class="mt-0.5"
+                :model-value="isSelected(a.id)"
+                :aria-label="`Pilih ${a.judul}`"
+                @update:model-value="toggleSelected(a.id)"
+              />
+              <div class="min-w-0">
+                <p class="font-medium wrap-break-words">{{ a.judul }}</p>
+                <p class="text-xs text-muted wrap-break-words">{{ a.mata_kuliah }}</p>
+              </div>
             </div>
             <div class="flex shrink-0">
               <UButton size="xs" variant="ghost" icon="i-lucide-info" aria-label="Detail" @click="openDetail(a)" />
@@ -310,6 +376,13 @@ function formatDateTime(value: string | null | undefined) {
         <table class="w-full min-w-225 table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua tugas/ujian di halaman ini"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2 pr-8">Judul</th>
               <th class="w-40 text-left py-2 pr-2">Mata Kuliah</th>
               <th class="w-24 text-left py-2">Tipe</th>
@@ -320,7 +393,19 @@ function formatDateTime(value: string | null | undefined) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in pagedItems" :key="a.id" class="border-b border-default/50">
+            <tr
+              v-for="a in pagedItems"
+              :key="a.id"
+              class="border-b border-default/50"
+              :class="isSelected(a.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(a.id)"
+                  :aria-label="`Pilih ${a.judul}`"
+                  @update:model-value="toggleSelected(a.id)"
+                />
+              </td>
               <td class="py-2 pr-8">
                 <p class="truncate" :title="a.judul">{{ a.judul }}</p>
               </td>
@@ -336,7 +421,7 @@ function formatDateTime(value: string | null | undefined) {
               </td>
             </tr>
             <tr v-if="!pagedItems.length">
-              <td colspan="7" class="py-6 text-center text-sm text-muted">
+              <td colspan="8" class="py-6 text-center text-sm text-muted">
                 {{ items?.length ? 'Tidak ada tugas/ujian yang cocok dengan filter atau pencarian.' : 'Belum ada tugas atau ujian.' }}
               </td>
             </tr>
@@ -515,8 +600,8 @@ function formatDateTime(value: string | null | undefined) {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Tugas / Ujian"
-      :description="`Apakah Anda yakin ingin menghapus data '${selectedAssignment?.judul || ''}' (${selectedAssignment?.mata_kuliah || ''})? Tindakan ini bersifat permanen.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

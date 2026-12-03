@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useActiveSemester, useAnnouncements, useAssignments, useSchedules } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
 import { announcementColors } from '~/utils/announcement'
+import { assignmentTypeIcons, assignmentTypeColors } from '~/utils/assignment'
 import { deadlineInfo, effectiveDate, formatDateTime } from '~/utils/date'
 // Fase 1: Beranda Angkatan
 const { data: announcements } = useAnnouncements()
@@ -251,8 +252,8 @@ const greeting = computed(() => {
               :key="task.id"
               class="py-3.5 flex items-center gap-4"
             >
-              <div class="accent w-10 h-10 rounded-md flex items-center justify-center shrink-0" :style="{ '--accent': 'var(--ui-color-warning-500)' }">
-                <UIcon name="i-lucide-file-text" class="text-lg" />
+              <div class="accent w-10 h-10 rounded-md flex items-center justify-center shrink-0" :style="{ '--accent': assignmentTypeColors[task.tipe || 'tugas'] || '#6366f1' }">
+                <UIcon :name="assignmentTypeIcons[task.tipe || 'tugas'] || 'i-lucide-file-text'" class="text-lg" />
               </div>
               <div class="flex-1 min-w-0">
                 <p class="font-semibold text-sm truncate">{{ task.judul }}</p>

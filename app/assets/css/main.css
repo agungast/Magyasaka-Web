@@ -245,9 +245,17 @@ textarea {
   caret-color: var(--ui-primary);
 }
 
+/* Scrollbar: tipis dan mengikuti tema, bukan default browser. */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-accented) transparent;
+  }
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -255,14 +263,14 @@ textarea {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-ink-300);
-  border: 3px solid transparent;
+  background: var(--ui-border-accented);
+  border: 2px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-ink-400);
+  background: var(--ui-text-dimmed);
   background-clip: content-box;
 }
 

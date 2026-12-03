@@ -48,6 +48,40 @@ const filteredSemesters = computed(() => {
   return list.sort((a: any, b: any) => sortBy.value === 'nomor-desc' ? Number(b.nomor) - Number(a.nomor) : Number(a.nomor) - Number(b.nomor))
 })
 
+// --- Seleksi semester untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => filteredSemesters.value.map((s: any) => s.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
+watch([sortBy, filterTipe, filterTahun, searchQuery], () => clearSelection())
+
 const toast = useToast()
 
 const form = ref<{ nomor: number | undefined; tipe: string; tahun_ajaran: string }>({
@@ -127,31 +161,59 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedSemester = ref<any>(null)
+const deleteTitle = ref('Hapus Semester')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus semester ini? Semester yang masih memiliki jadwal tidak bisa dihapus.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(s: any) {
-  selectedSemester.value = s
+  deleteTitle.value = 'Hapus Semester'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus data Semester ${s.nomor} ${s.tipe} (${s.tahun_ajaran})? Semester yang masih memiliki jadwal tidak bisa dihapus.`
+  pendingDeleteAction = async () => {
+    const { count, error: countError } = await client.from('schedules')
+      .select('id', { count: 'exact', head: true })
+      .eq('semester_id', s.id)
+    if (countError) throw countError
+    if (count) {
+      toast.add({ title: 'Tidak bisa dihapus', description: `Semester ini masih punya ${count} jadwal. Pindahkan atau hapus jadwalnya dulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
+      return
+    }
+    const { error } = await client.from('semesters').delete().eq('id', s.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, s.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Semester Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} semester yang dipilih? Semester yang masih memiliki jadwal tidak bisa dihapus.`
+  pendingDeleteAction = async () => {
+    const { count, error: countError } = await client.from('schedules')
+      .select('id', { count: 'exact', head: true })
+      .in('semester_id', ids)
+    if (countError) throw countError
+    if (count) {
+      toast.add({ title: 'Tidak bisa dihapus', description: `Masih ada ${count} jadwal pada semester terpilih. Pindahkan atau hapus jadwalnya dulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
+      return
+    }
+    const { error } = await client.from('semesters').delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedSemester.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { count, error: countError } = await client.from('schedules')
-      .select('id', { count: 'exact', head: true })
-      .eq('semester_id', selectedSemester.value.id)
-    if (countError) throw countError
-    if (count) {
-      toast.add({ title: 'Tidak bisa dihapus', description: `Semester ini masih punya ${count} jadwal. Pindahkan atau hapus jadwalnya dulu.`, color: 'warning', icon: 'i-lucide-triangle-alert' })
-      deleteModalOpen.value = false
-      return
-    }
-    const { error } = await client.from('semesters').delete().eq('id', selectedSemester.value.id)
-    if (error) throw error
+    await pendingDeleteAction()
     deleteModalOpen.value = false
-    await refresh()
   } catch (e: any) {
     toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
@@ -175,7 +237,13 @@ async function executeDelete() {
       <USelect v-model="filterTipe" :items="tipeFilterOpts" size="sm" class="sm:w-40" aria-label="Filter tipe semester" />
       <USelect v-model="filterTahun" :items="tahunFilterOpts" size="sm" class="sm:w-52" aria-label="Filter tahun ajaran" />
       <UInput v-model="searchQuery" placeholder="Cari tipe atau tahun ajaran..." size="sm" class="sm:w-64" aria-label="Cari semester" />
-      <p class="text-xs text-muted sm:ml-auto">{{ filteredSemesters.length }} semester</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ filteredSemesters.length }} semester</p>
+        <template v-if="selectedCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
@@ -183,6 +251,13 @@ async function executeDelete() {
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua semester"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2">Nomor</th>
               <th class="text-left py-2">Tipe</th>
               <th class="text-left py-2">Tahun Ajaran</th>
@@ -190,7 +265,19 @@ async function executeDelete() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in filteredSemesters" :key="s.id" class="border-b border-default/50">
+            <tr
+              v-for="s in filteredSemesters"
+              :key="s.id"
+              class="border-b border-default/50"
+              :class="isSelected(s.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(s.id)"
+                  :aria-label="`Pilih semester ${s.nomor} ${s.tipe}`"
+                  @update:model-value="toggleSelected(s.id)"
+                />
+              </td>
               <td class="py-2">{{ s.nomor }}</td>
               <td class="py-2">{{ s.tipe }}</td>
               <td class="py-2 text-muted">{{ s.tahun_ajaran }}</td>
@@ -200,7 +287,7 @@ async function executeDelete() {
               </td>
             </tr>
             <tr v-if="!filteredSemesters.length">
-              <td colspan="4" class="py-6 text-center text-sm text-muted">
+              <td colspan="5" class="py-6 text-center text-sm text-muted">
                 {{ semesters?.length ? 'Tidak ada semester yang cocok dengan filter atau pencarian.' : 'Belum ada semester. Klik Tambah Semester untuk membuatnya.' }}
               </td>
             </tr>
@@ -211,7 +298,7 @@ async function executeDelete() {
 
     <UModal v-model:open="modalOpen">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
@@ -263,8 +350,8 @@ async function executeDelete() {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Semester"
-      :description="`Apakah Anda yakin ingin menghapus data Semester ${selectedSemester?.nomor || ''} ${selectedSemester?.tipe || ''} (${selectedSemester?.tahun_ajaran || ''})? Semester yang masih memiliki jadwal tidak bisa dihapus.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

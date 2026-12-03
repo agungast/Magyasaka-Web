@@ -57,9 +57,93 @@ const downloading = ref(false)
 const downloadError = ref('')
 const zipProgress = ref('')
 
+// Selection mode
+const selectionMode = ref(false)
+const selectedPhotos = ref<Set<number>>(new Set())
+const longPressTimer = ref<number | null>(null)
+const longPressTriggered = ref(false)
+
 const images = computed(() =>
   (album.value?.photos || []).filter((p: any) => p.url && !isVideoUrl(p.url))
 )
+
+function toggleSelectionMode() {
+  selectionMode.value = !selectionMode.value
+  if (!selectionMode.value) {
+    selectedPhotos.value.clear()
+  }
+}
+
+function togglePhotoSelection(absoluteIndex: number) {
+  if (selectedPhotos.value.has(absoluteIndex)) {
+    selectedPhotos.value.delete(absoluteIndex)
+  } else {
+    selectedPhotos.value.add(absoluteIndex)
+  }
+}
+
+function isPhotoSelected(absoluteIndex: number) {
+  return selectedPhotos.value.has(absoluteIndex)
+}
+
+const hasSelectedPhotos = computed(() => selectedPhotos.value.size > 0)
+
+function selectAllVisible() {
+  pagedPhotos.value.forEach((_, index) => {
+    const absoluteIndex = (photoPage.value - 1) * photosPerPage + index
+    const photo = album.value?.photos?.[absoluteIndex]
+    if (photo?.url && !isVideoUrl(photo.url)) {
+      selectedPhotos.value.add(absoluteIndex)
+    }
+  })
+}
+
+function deselectAll() {
+  selectedPhotos.value.clear()
+}
+
+// Long press handlers for mobile
+function handleTouchStart(absoluteIndex: number, photo: any) {
+  if (selectionMode.value || !photo.url || isVideoUrl(photo.url)) return
+  
+  longPressTriggered.value = false
+  longPressTimer.value = window.setTimeout(() => {
+    longPressTriggered.value = true
+    selectionMode.value = true
+    selectedPhotos.value.add(absoluteIndex)
+    
+    // Haptic feedback if available
+    if ('vibrate' in navigator) {
+      navigator.vibrate(50)
+    }
+  }, 500) // 500ms hold
+}
+
+function handleTouchEnd() {
+  if (longPressTimer.value) {
+    clearTimeout(longPressTimer.value)
+    longPressTimer.value = null
+  }
+}
+
+function handleTouchCancel() {
+  if (longPressTimer.value) {
+    clearTimeout(longPressTimer.value)
+    longPressTimer.value = null
+  }
+}
+
+function handlePhotoClick(absoluteIndex: number, photo: any) {
+  // If long press was triggered, don't open lightbox
+  if (longPressTriggered.value) {
+    longPressTriggered.value = false
+    return
+  }
+  
+  if (!selectionMode.value) {
+    openLightbox(absoluteIndex)
+  }
+}
 
 const currentPhoto = computed(() => album.value?.photos?.[lightboxIndex.value] || null)
 const canDownloadCurrent = computed(() =>
@@ -125,6 +209,50 @@ async function downloadAll() {
   }
 }
 
+async function downloadSelected() {
+  if (!album.value || downloading.value || !hasSelectedPhotos.value) return
+  downloading.value = true
+  downloadError.value = ''
+  
+  const selectedIndices = Array.from(selectedPhotos.value).sort((a, b) => a - b)
+  let failed = 0
+  
+  try {
+    const files: { name: string; blob: Blob }[] = []
+    for (let i = 0; i < selectedIndices.length; i++) {
+      const photoIndex = selectedIndices[i]!
+      const photo = album.value.photos?.[photoIndex]
+      
+      if (!photo?.url || isVideoUrl(photo.url)) continue
+      
+      zipProgress.value = `Mengonversi foto ${i + 1}/${selectedIndices.length}…`
+      try {
+        const jpeg = await imageToJpeg(await fetchMediaBlob(photo.url))
+        files.push({
+          name: jpegFilename(`${album.value.nama}-${String(photoIndex + 1).padStart(2, '0')}`),
+          blob: jpeg
+        })
+      } catch {
+        failed++
+      }
+    }
+    
+    if (!files.length) throw new Error('Tidak ada foto yang bisa diunduh')
+    zipProgress.value = `Mengemas ${files.length} foto…`
+    saveBlob(await zipPhotos(files), `${safeFilename(album.value.nama)}-pilihan.zip`)
+    if (failed) downloadError.value = `${failed} foto gagal diunduh dan tidak masuk ZIP.`
+    
+    // Reset selection after successful download
+    selectedPhotos.value.clear()
+    selectionMode.value = false
+  } catch {
+    downloadError.value = 'Gagal membuat ZIP. Periksa koneksi lalu coba lagi.'
+  } finally {
+    downloading.value = false
+    zipProgress.value = ''
+  }
+}
+
 function formatDate(dateStr: string) {
   if (!dateStr) return ''
   return new Date(dateStr).toLocaleDateString('id-ID', {
@@ -175,21 +303,83 @@ if (import.meta.client) {
           {{ album.photos?.length || 0 }} foto
         </span>
       </div>
-      <div v-if="images.length" class="mt-4">
+      <div v-if="images.length" class="mt-4 flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2">
         <UButton
           :label="downloading ? 'Menyiapkan ZIP…' : 'Unduh semua (ZIP)'"
           icon="i-lucide-file-archive"
           variant="outline"
           size="sm"
           :loading="downloading"
+          :disabled="selectionMode"
+          class="w-full sm:w-auto"
           @click="downloadAll"
         />
-        <p v-if="zipProgress" class="text-muted text-xs mt-2">{{ zipProgress }}</p>
-        <p v-if="downloadError" class="text-error text-xs mt-2">{{ downloadError }}</p>
+        <UButton
+          :label="selectionMode ? 'Batal pilih' : 'Pilih foto'"
+          :icon="selectionMode ? 'i-lucide-x' : 'i-lucide-check-square'"
+          :variant="selectionMode ? 'solid' : 'outline'"
+          :color="selectionMode ? 'neutral' : 'primary'"
+          size="sm"
+          :disabled="downloading"
+          class="w-full sm:w-auto"
+          @click="toggleSelectionMode"
+        />
+        <p v-if="zipProgress" class="text-muted text-xs w-full">{{ zipProgress }}</p>
+        <p v-if="downloadError" class="text-error text-xs w-full">{{ downloadError }}</p>
       </div>
     </div>
 
     <div v-else class="py-20 text-center text-muted">Album ini tidak ditemukan.</div>
+
+    <!-- Selection Actions Bar -->
+    <div
+      v-if="selectionMode"
+      class="sticky top-16 z-10 mb-4 bg-elevated/95 backdrop-blur-md border border-default rounded-xl p-3 shadow-lg"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="text-sm flex items-center gap-2">
+          <span class="font-semibold">{{ selectedPhotos.size }}</span>
+          <span class="text-muted">foto dipilih</span>
+          <span class="text-xs text-muted hidden sm:inline">· Tahan foto untuk mulai memilih</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <UButton
+            icon="i-lucide-check-square"
+            variant="ghost"
+            size="xs"
+            class="flex-1 sm:flex-none"
+            @click="selectAllVisible"
+          >
+            <span class="hidden sm:inline">Pilih semua</span>
+            <span class="sm:hidden">Semua</span>
+          </UButton>
+          <UButton
+            icon="i-lucide-square"
+            variant="ghost"
+            size="xs"
+            :disabled="!hasSelectedPhotos"
+            class="flex-1 sm:flex-none"
+            @click="deselectAll"
+          >
+            <span class="hidden sm:inline">Hapus pilihan</span>
+            <span class="sm:hidden">Hapus</span>
+          </UButton>
+          <UButton
+            icon="i-lucide-download"
+            variant="solid"
+            size="xs"
+            :disabled="!hasSelectedPhotos"
+            :loading="downloading"
+            class="flex-1 sm:flex-none"
+            @click="downloadSelected"
+          >
+            <span class="hidden sm:inline">Unduh pilihan (ZIP)</span>
+            <span class="sm:hidden">Unduh</span>
+          </UButton>
+        </div>
+      </div>
+      <p class="text-xs text-muted mt-1 sm:hidden">Tahan foto untuk mulai memilih</p>
+    </div>
 
     <!-- Photo Grid -->
     <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -197,25 +387,75 @@ if (import.meta.client) {
     </div>
 
     <div v-else-if="pagedPhotos.length" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-      <button
+      <div
         v-for="(photo, index) in pagedPhotos"
         :key="photo.id"
-        class="aspect-square rounded-lg overflow-hidden cursor-pointer group relative"
-        @click="openLightbox((photoPage - 1) * photosPerPage + index)"
+        class="aspect-square rounded-lg overflow-hidden relative group"
+        :class="{ 'ring-4 ring-primary': selectionMode && isPhotoSelected((photoPage - 1) * photosPerPage + index) }"
       >
-        <Plate ratio="h-full w-full">
-          <div v-if="photo.url" class="w-full h-full">
-            <video v-if="isVideoUrl(photo.url)" :src="photo.url" class="w-full h-full object-cover" preload="metadata" muted />
-            <img v-else :src="photo.url" :alt="photo.caption || `Foto ${index + 1}`" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" />
+        <button
+          v-if="!selectionMode"
+          class="w-full h-full cursor-pointer select-none touch-manipulation"
+          @click="handlePhotoClick((photoPage - 1) * photosPerPage + index, photo)"
+          @touchstart="handleTouchStart((photoPage - 1) * photosPerPage + index, photo)"
+          @touchend="handleTouchEnd"
+          @touchcancel="handleTouchCancel"
+          @contextmenu.prevent
+        >
+          <Plate ratio="h-full w-full">
+            <div v-if="photo.url" class="w-full h-full">
+              <video v-if="isVideoUrl(photo.url)" :src="photo.url" class="w-full h-full object-cover" preload="metadata" muted />
+              <img v-else :src="photo.url" :alt="photo.caption || `Foto ${index + 1}`" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" />
+            </div>
+            <div v-else class="w-full h-full flex items-center justify-center">
+              <UIcon name="i-lucide-image" class="text-2xl text-muted" />
+            </div>
+          </Plate>
+          <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+            <UIcon name="i-lucide-maximize-2" class="text-white text-xl opacity-0 group-hover:opacity-100 transition-opacity" />
           </div>
-          <div v-else class="w-full h-full flex items-center justify-center">
-            <UIcon name="i-lucide-image" class="text-2xl text-muted" />
+        </button>
+
+        <button
+          v-else
+          class="w-full h-full cursor-pointer select-none"
+          :disabled="photo.url && isVideoUrl(photo.url)"
+          @click="photo.url && !isVideoUrl(photo.url) && togglePhotoSelection((photoPage - 1) * photosPerPage + index)"
+        >
+          <Plate ratio="h-full w-full">
+            <div v-if="photo.url" class="w-full h-full">
+              <video v-if="isVideoUrl(photo.url)" :src="photo.url" class="w-full h-full object-cover opacity-50" preload="metadata" muted />
+              <img
+                v-else
+                :src="photo.url"
+                :alt="photo.caption || `Foto ${index + 1}`"
+                class="w-full h-full object-cover transition-all"
+                :class="isPhotoSelected((photoPage - 1) * photosPerPage + index) ? 'opacity-80' : 'opacity-100'"
+              />
+            </div>
+            <div v-else class="w-full h-full flex items-center justify-center">
+              <UIcon name="i-lucide-image" class="text-2xl text-muted" />
+            </div>
+          </Plate>
+          
+          <!-- Checkbox overlay -->
+          <div class="absolute top-2 right-2 z-10" @click.stop="photo.url && !isVideoUrl(photo.url) && togglePhotoSelection((photoPage - 1) * photosPerPage + index)">
+            <div
+              v-if="photo.url && !isVideoUrl(photo.url)"
+              class="w-7 h-7 rounded-md border-2 flex items-center justify-center transition-all shadow-lg"
+              :class="isPhotoSelected((photoPage - 1) * photosPerPage + index) 
+                ? 'bg-primary border-primary' 
+                : 'bg-white/20 backdrop-blur-sm border-white/50'"
+            >
+              <UIcon
+                v-if="isPhotoSelected((photoPage - 1) * photosPerPage + index)"
+                name="i-lucide-check"
+                class="text-white text-base"
+              />
+            </div>
           </div>
-        </Plate>
-        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
-          <UIcon name="i-lucide-maximize-2" class="text-white text-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-      </button>
+        </button>
+      </div>
     </div>
 
     <div v-if="photoCount > photosPerPage" class="flex justify-center mt-6">

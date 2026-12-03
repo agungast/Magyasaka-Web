@@ -69,7 +69,37 @@ const filteredAlbums = computed(() => {
 })
 
 const { page, total, pagedItems: pagedAlbums } = usePagination(filteredAlbums, 5)
-watch([sortBy, filterFeatured, filterYear, searchQuery], () => { page.value = 1 })
+watch([sortBy, filterFeatured, filterYear, searchQuery], () => { page.value = 1; clearAlbumSelection() })
+
+// --- Seleksi album untuk hapus batch ---
+const selectedAlbumIds = ref<Record<string, boolean>>({})
+const selectedAlbumCount = computed(() => Object.keys(selectedAlbumIds.value).length)
+const albumPageIds = computed(() => pagedAlbums.value.map((a: any) => a.id))
+const allAlbumsSelected = computed(() => albumPageIds.value.length > 0 && albumPageIds.value.every(id => selectedAlbumIds.value[id]))
+const someAlbumsSelected = computed(() => albumPageIds.value.some(id => selectedAlbumIds.value[id]))
+const albumPageSelectState = computed<boolean | 'indeterminate'>(() => allAlbumsSelected.value ? true : someAlbumsSelected.value ? 'indeterminate' : false)
+
+function isAlbumSelected(id: string) {
+  return !!selectedAlbumIds.value[id]
+}
+function toggleAlbumSelected(id: string) {
+  selectedAlbumIds.value = selectedAlbumIds.value[id]
+    ? omitKey(selectedAlbumIds.value, id)
+    : { ...selectedAlbumIds.value, [id]: true }
+}
+function toggleSelectAllAlbums() {
+  if (allAlbumsSelected.value) {
+    const ids = new Set(albumPageIds.value)
+    selectedAlbumIds.value = Object.fromEntries(Object.entries(selectedAlbumIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedAlbumIds.value }
+    for (const id of albumPageIds.value) next[id] = true
+    selectedAlbumIds.value = next
+  }
+}
+function clearAlbumSelection() {
+  selectedAlbumIds.value = {}
+}
 
 const toast = useToast()
 
@@ -160,8 +190,28 @@ function confirmDeleteAlbum(a: any) {
   pendingDeleteAction = async () => {
     for (const p of a.photos || []) await removeFromStorage(p.url)
     const { error } = await client.from('albums').delete().eq('id', a.id)
-    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    else await refresh()
+    if (error) throw error
+    selectedAlbumIds.value = omitKey(selectedAlbumIds.value, a.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDeleteAlbums() {
+  const ids = Object.keys(selectedAlbumIds.value)
+  if (!ids.length) return
+  const albumsToDelete = (albums.value || []).filter((a: any) => ids.includes(a.id))
+  const photoUrls = albumsToDelete
+    .flatMap((a: any) => (a.photos || []).map((p: any) => p.url))
+    .filter(Boolean) as string[]
+  deleteTitle.value = 'Hapus Album Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} album yang dipilih beserta seluruh foto di dalamnya? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    for (const url of photoUrls) await removeFromStorage(url)
+    const { error } = await client.from('albums').delete().in('id', ids)
+    if (error) throw error
+    clearAlbumSelection()
+    await refresh()
   }
   deleteModalOpen.value = true
 }
@@ -272,25 +322,21 @@ function enterSelectMode(albumId: string) {
     selectedPhotos.value = { ...selectedPhotos.value, [albumId]: {} }
   }
 }
+// Record tanpa satu key — pengganti `delete` yang dilarang eslint.
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
 function exitSelectMode(albumId: string) {
-  const next = { ...selectMode.value }
-  delete next[albumId]
-  selectMode.value = next
-  const nextSel = { ...selectedPhotos.value }
-  delete nextSel[albumId]
-  selectedPhotos.value = nextSel
+  selectMode.value = omitKey(selectMode.value, albumId)
+  selectedPhotos.value = omitKey(selectedPhotos.value, albumId)
 }
 function isPhotoSelected(albumId: string, photoId: string) {
   return !!selectedPhotos.value[albumId]?.[photoId]
 }
 function togglePhotoSelect(albumId: string, photoId: string) {
-  const cur = { ...(selectedPhotos.value[albumId] || {}) }
-  if (cur[photoId]) {
-    delete cur[photoId]
-  } else {
-    cur[photoId] = true
-  }
-  selectedPhotos.value = { ...selectedPhotos.value, [albumId]: cur }
+  const cur = selectedPhotos.value[albumId] || {}
+  const next = cur[photoId] ? omitKey(cur, photoId) : { ...cur, [photoId]: true }
+  selectedPhotos.value = { ...selectedPhotos.value, [albumId]: next }
 }
 function selectedCount(albumId: string) {
   return Object.keys(selectedPhotos.value[albumId] || {}).length
@@ -476,21 +522,42 @@ if (import.meta.client) {
       <USelect v-model="filterFeatured" :items="featuredOpts" size="sm" class="sm:w-44" aria-label="Filter status unggulan" />
       <USelect v-model="filterYear" :items="yearOpts" size="sm" class="sm:w-36" aria-label="Filter tahun kegiatan" />
       <UInput v-model="searchQuery" placeholder="Cari nama atau deskripsi album..." size="sm" class="sm:w-60" aria-label="Cari album" />
-      <p class="text-xs text-muted sm:ml-auto">{{ total }} album</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <UCheckbox
+          v-if="pagedAlbums.length"
+          :model-value="albumPageSelectState"
+          label="Pilih semua"
+          aria-label="Pilih semua album di halaman ini"
+          @update:model-value="toggleSelectAllAlbums"
+        />
+        <p class="text-xs text-muted">{{ total }} album</p>
+        <template v-if="selectedAlbumCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedAlbumCount} Terpilih`" @click="confirmBulkDeleteAlbums" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearAlbumSelection" />
+        </template>
+      </div>
     </div>
 
     <div class="space-y-3">
-      <UCard v-for="album in pagedAlbums" :key="album.id">
+      <UCard v-for="album in pagedAlbums" :key="album.id" :class="isAlbumSelected(album.id) ? 'ring-2 ring-primary/40' : ''">
         <div class="flex items-start justify-between gap-3 mb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <h3 class="font-semibold">{{ album.nama }}</h3>
-              <UBadge v-if="album.is_featured" label="Unggulan" icon="i-lucide-star" color="warning" variant="subtle" size="xs" />
+          <div class="flex min-w-0 items-start gap-2">
+            <UCheckbox
+              class="mt-0.5"
+              :model-value="isAlbumSelected(album.id)"
+              :aria-label="`Pilih album ${album.nama}`"
+              @update:model-value="toggleAlbumSelected(album.id)"
+            />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="font-semibold">{{ album.nama }}</h3>
+                <UBadge v-if="album.is_featured" label="Unggulan" icon="i-lucide-star" color="warning" variant="subtle" size="xs" />
+              </div>
+              <p class="text-xs text-muted">
+                <span v-if="album.tanggal_kegiatan">{{ album.tanggal_kegiatan }} · </span>{{ album.photos?.length || 0 }} foto/video
+              </p>
+              <p class="text-sm text-muted">{{ album.deskripsi }}</p>
             </div>
-            <p class="text-xs text-muted">
-              <span v-if="album.tanggal_kegiatan">{{ album.tanggal_kegiatan }} · </span>{{ album.photos?.length || 0 }} foto/video
-            </p>
-            <p class="text-sm text-muted">{{ album.deskripsi }}</p>
           </div>
           <div class="flex gap-1">
             <UButton
@@ -652,7 +719,7 @@ if (import.meta.client) {
 
     <UModal v-model:open="modalOpen">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
@@ -716,7 +783,7 @@ if (import.meta.client) {
 
     <UModal v-model:open="photoModal">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">

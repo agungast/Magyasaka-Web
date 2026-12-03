@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAnnouncements } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
 import { announcementColors } from '~/utils/announcement'
@@ -9,12 +9,30 @@ useSeoMeta({ title: 'Pengumuman - Magyasaka' })
 
 const { data: announcements, status } = useAnnouncements()
 
-// Arsip: tampilkan bertahap supaya halaman tidak panjang sejak awal di mobile.
-const STEP = 10
-const visibleCount = ref(STEP)
+const searchQuery = ref('')
+const filterKategori = ref('semua')
+const kategoriFilterOpts = [
+  { label: 'Semua Kategori', value: 'semua' },
+  { label: 'Umum', value: 'umum' },
+  { label: 'Akademik', value: 'akademik' },
+  { label: 'Kegiatan', value: 'kegiatan' },
+  { label: 'Penting', value: 'penting' }
+]
+
 const list = computed(() => announcements.value || [])
-const visible = computed(() => list.value.slice(0, visibleCount.value))
-const remaining = computed(() => Math.max(list.value.length - visibleCount.value, 0))
+const filteredList = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return list.value.filter((a) => {
+    const kategori = (a.kategori || '').toLowerCase()
+    if (filterKategori.value !== 'semua' && kategori !== filterKategori.value) return false
+    if (q && ![a.judul, a.konten, a.penulis].some(v => String(v || '').toLowerCase().includes(q))) return false
+    return true
+  })
+})
+
+// Arsip: tampilkan per halaman supaya tidak semua pengumuman dimuat sekaligus.
+const { page, itemsPerPage, total, pagedItems } = usePagination(filteredList, 10)
+watch([searchQuery, filterKategori], () => { page.value = 1 })
 </script>
 
 <template>
@@ -37,8 +55,19 @@ const remaining = computed(() => Math.max(list.value.length - visibleCount.value
     </div>
 
     <template v-else>
-      <div class="divide-y divide-default">
-        <article v-for="announcement in visible" :key="announcement.id" class="py-5 flex items-start gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+        <UInput v-model="searchQuery" placeholder="Cari judul, isi, atau penulis..." size="sm" class="sm:w-72" aria-label="Cari pengumuman" />
+        <USelect v-model="filterKategori" :items="kategoriFilterOpts" size="sm" class="sm:w-48" aria-label="Filter kategori pengumuman" />
+        <p class="text-xs text-muted sm:ml-auto">{{ total }} pengumuman</p>
+      </div>
+
+      <div v-if="!pagedItems.length" class="text-center py-12 border-y border-default">
+        <UIcon name="i-lucide-search-x" class="text-3xl text-muted mb-2" />
+        <p class="text-muted text-sm">Tidak ada pengumuman yang cocok dengan pencarian atau filter.</p>
+      </div>
+
+      <div v-else class="divide-y divide-default">
+        <article v-for="announcement in pagedItems" :key="announcement.id" class="py-5 flex items-start gap-4">
           <div class="accent w-10 h-10 rounded-md flex items-center justify-center shrink-0" :style="{ '--accent': 'var(--ui-color-primary)' }">
             <UIcon name="i-lucide-megaphone" class="text-lg" />
           </div>
@@ -75,13 +104,11 @@ const remaining = computed(() => Math.max(list.value.length - visibleCount.value
         </article>
       </div>
 
-      <div v-if="remaining" class="mt-8 flex justify-center">
-        <UButton
-          variant="outline"
-          color="neutral"
-          icon="i-lucide-chevron-down"
-          :label="`Muat lebih banyak (${remaining} lagi)`"
-          @click="visibleCount += STEP"
+      <div v-if="total > itemsPerPage" class="mt-8 flex justify-center">
+        <UPagination
+          v-model:page="page"
+          :total="total"
+          :items-per-page="itemsPerPage"
         />
       </div>
     </template>

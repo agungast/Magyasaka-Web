@@ -261,27 +261,80 @@ async function save() {
   }
 }
 
+// --- Seleksi jadwal untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => filteredItems.value.map((s: any) => s.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
+watch([filterSemesterId, filterHari, searchQuery], () => clearSelection())
+
 const deleteModalOpen = ref(false)
-const selectedSchedule = ref<any>(null)
+const deleteTitle = ref('Hapus Jadwal Kuliah')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus jadwal ini? Tindakan ini tidak dapat dibatalkan.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(s: any) {
-  selectedSchedule.value = s
+  deleteTitle.value = 'Hapus Jadwal Kuliah'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus jadwal mata kuliah '${s.mata_kuliah}' pada hari ${s.hari}? Tindakan ini tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('schedules').delete().eq('id', s.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, s.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Jadwal Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} jadwal yang dipilih? Tindakan ini tidak dapat dibatalkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('schedules').delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedSchedule.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await client.from('schedules').delete().eq('id', selectedSchedule.value.id)
-    if (error) alert(error.message)
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
-    alert(e.message)
+    toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
     deleteLoading.value = false
   }
@@ -338,15 +391,27 @@ async function executeDelete() {
             color="neutral"
             @click="filterHari = 'all'; searchQuery = ''"
           />
+          <template v-if="selectedCount">
+            <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+            <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+          </template>
         </div>
       </div>
       <!-- Mobile: kartu per jadwal -->
       <div class="space-y-3 md:hidden">
-        <div v-for="s in filteredItems" :key="s.id" class="rounded-lg border border-default p-3">
+        <div v-for="s in filteredItems" :key="s.id" class="rounded-lg border border-default p-3" :class="isSelected(s.id) ? 'bg-primary/5' : ''">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="font-medium wrap-break-words">{{ s.mata_kuliah }}</p>
-              <p class="text-xs text-muted wrap-break-words">{{ s.dosen }}</p>
+            <div class="flex min-w-0 items-start gap-2">
+              <UCheckbox
+                class="mt-0.5"
+                :model-value="isSelected(s.id)"
+                :aria-label="`Pilih jadwal ${s.mata_kuliah}`"
+                @update:model-value="toggleSelected(s.id)"
+              />
+              <div class="min-w-0">
+                <p class="font-medium wrap-break-words">{{ s.mata_kuliah }}</p>
+                <p class="text-xs text-muted wrap-break-words">{{ s.dosen }}</p>
+              </div>
             </div>
             <div class="flex shrink-0">
               <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(s)" />
@@ -386,6 +451,13 @@ async function executeDelete() {
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua jadwal"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2">Mata Kuliah</th>
               <th class="text-left py-2">Semester</th>
               <th class="text-left py-2">Hari</th>
@@ -396,7 +468,19 @@ async function executeDelete() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in filteredItems" :key="s.id" class="border-b border-default/50">
+            <tr
+              v-for="s in filteredItems"
+              :key="s.id"
+              class="border-b border-default/50"
+              :class="isSelected(s.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(s.id)"
+                  :aria-label="`Pilih jadwal ${s.mata_kuliah}`"
+                  @update:model-value="toggleSelected(s.id)"
+                />
+              </td>
               <td class="py-2">
                 <p class="font-medium">{{ s.mata_kuliah }}</p>
                 <p class="text-xs text-muted">{{ s.dosen }}</p>
@@ -414,7 +498,7 @@ async function executeDelete() {
               </td>
             </tr>
             <tr v-if="!filteredItems.length">
-              <td colspan="7" class="py-6 text-center text-muted">
+              <td colspan="8" class="py-6 text-center text-muted">
                 {{ items?.length ? 'Tidak ada jadwal yang cocok dengan filter atau pencarian.' : 'Belum ada jadwal.' }}
               </td>
             </tr>
@@ -588,8 +672,8 @@ async function executeDelete() {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Jadwal Kuliah"
-      :description="`Apakah Anda yakin ingin menghapus jadwal mata kuliah '${selectedSchedule?.mata_kuliah || ''}' pada hari ${selectedSchedule?.hari || ''}? Tindakan ini tidak dapat dibatalkan.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

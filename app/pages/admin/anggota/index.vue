@@ -141,24 +141,43 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedMember = ref<any>(null)
+const deleteTitle = ref('Hapus Anggota Mahasiswa')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus data anggota ini? Data yang dihapus tidak dapat dipulihkan.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(m: any) {
-  selectedMember.value = m
+  deleteTitle.value = 'Hapus Anggota Mahasiswa'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus data anggota ${m.nama} (${m.nim})? Data yang dihapus tidak dapat dipulihkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await (client.from('members') as any).delete().eq('id', m.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, m.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Anggota Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} anggota yang dipilih? Data yang dihapus tidak dapat dipulihkan.`
+  pendingDeleteAction = async () => {
+    const { error } = await (client.from('members') as any).delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedMember.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await (client.from('members') as any).delete().eq('id' as any, selectedMember.value.id as any)
-    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
     toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
@@ -182,6 +201,40 @@ const sortedItems = computed(() => {
     return sortNim.value === 'desc' ? -cmp : cmp
   })
 })
+
+// --- Seleksi anggota untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => sortedItems.value.map((m: any) => m.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
+watch([searchQuery, sortNim], () => clearSelection())
 
 // --- Upload foto profil ---
 function initials(name: string) {
@@ -229,15 +282,26 @@ function removePhoto() {
         @click="sortNim = sortNim === 'asc' ? 'desc' : 'asc'"
       />
       <UInput v-model="searchQuery" placeholder="Cari nama, NIM, atau email..." size="sm" class="sm:w-64" aria-label="Cari anggota" />
-      <p class="text-xs text-muted sm:ml-auto">{{ sortedItems.length }} anggota</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ sortedItems.length }} anggota</p>
+        <template v-if="selectedCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
       <!-- Mobile: kartu per anggota -->
       <div class="space-y-3 md:hidden">
-        <div v-for="m in sortedItems" :key="m.id" class="rounded-lg border border-default p-3">
+        <div v-for="m in sortedItems" :key="m.id" class="rounded-lg border border-default p-3" :class="isSelected(m.id) ? 'bg-primary/5' : ''">
           <div class="flex items-start justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
+              <UCheckbox
+                :model-value="isSelected(m.id)"
+                :aria-label="`Pilih anggota ${m.nama}`"
+                @update:model-value="toggleSelected(m.id)"
+              />
               <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-9 h-9 rounded-full object-cover shrink-0" />
               <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
               <div class="min-w-0">
@@ -271,6 +335,13 @@ function removePhoto() {
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua anggota"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="text-left py-2">NIM</th>
               <th class="text-left py-2">Nama</th>
               <th class="text-left py-2">Email</th>
@@ -279,7 +350,19 @@ function removePhoto() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in sortedItems" :key="m.id" class="border-b border-default/50">
+            <tr
+              v-for="m in sortedItems"
+              :key="m.id"
+              class="border-b border-default/50"
+              :class="isSelected(m.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(m.id)"
+                  :aria-label="`Pilih anggota ${m.nama}`"
+                  @update:model-value="toggleSelected(m.id)"
+                />
+              </td>
               <td class="py-2 whitespace-nowrap">{{ m.nim }}</td>
               <td class="py-2">
                 <div class="flex items-center gap-2">
@@ -296,7 +379,7 @@ function removePhoto() {
               </td>
             </tr>
             <tr v-if="!sortedItems.length">
-              <td colspan="5" class="py-6 text-center text-sm text-muted">
+              <td colspan="6" class="py-6 text-center text-sm text-muted">
                 {{ items?.length ? 'Tidak ada anggota yang cocok dengan pencarian.' : 'Belum ada anggota.' }}
               </td>
             </tr>
@@ -307,7 +390,7 @@ function removePhoto() {
 
     <UModal v-model:open="modalOpen">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
@@ -403,8 +486,8 @@ function removePhoto() {
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Anggota Mahasiswa"
-      :description="`Apakah Anda yakin ingin menghapus data anggota ${selectedMember?.nama || ''} (${selectedMember?.nim || ''})? Data yang dihapus tidak dapat dipulihkan.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />

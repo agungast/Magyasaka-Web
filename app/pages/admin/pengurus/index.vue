@@ -62,6 +62,40 @@ const filteredOfficers = computed(() => {
     return sortJabatan.value === 'terendah' ? ob - oa : oa - ob
   })
 })
+
+// --- Seleksi pengurus untuk hapus batch ---
+const selectedIds = ref<Record<string, boolean>>({})
+const selectedCount = computed(() => Object.keys(selectedIds.value).length)
+const pageIds = computed(() => filteredOfficers.value.map((o: any) => o.id))
+const allPageSelected = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selectedIds.value[id]))
+const somePageSelected = computed(() => pageIds.value.some(id => selectedIds.value[id]))
+const pageSelectState = computed<boolean | 'indeterminate'>(() => allPageSelected.value ? true : somePageSelected.value ? 'indeterminate' : false)
+
+function isSelected(id: string) {
+  return !!selectedIds.value[id]
+}
+function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+function toggleSelected(id: string) {
+  selectedIds.value = selectedIds.value[id]
+    ? omitKey(selectedIds.value, id)
+    : { ...selectedIds.value, [id]: true }
+}
+function toggleSelectAllPage() {
+  if (allPageSelected.value) {
+    const ids = new Set(pageIds.value)
+    selectedIds.value = Object.fromEntries(Object.entries(selectedIds.value).filter(([id]) => !ids.has(id)))
+  } else {
+    const next = { ...selectedIds.value }
+    for (const id of pageIds.value) next[id] = true
+    selectedIds.value = next
+  }
+}
+function clearSelection() {
+  selectedIds.value = {}
+}
+watch([searchQuery, sortJabatan, filterJabatan], () => clearSelection())
 const jabatanError = computed(() => {
   const value = form.value.jabatan.trim()
   if (!value) return ''
@@ -173,24 +207,43 @@ async function save() {
 }
 
 const deleteModalOpen = ref(false)
-const selectedOfficer = ref<any>(null)
+const deleteTitle = ref('Hapus Pengurus Kelas')
+const deleteDesc = ref('Apakah Anda yakin ingin menghapus data pengurus ini? Tindakan ini bersifat permanen.')
 const deleteLoading = ref(false)
+let pendingDeleteAction: (() => Promise<void>) | null = null
 
 function confirmDelete(o: any) {
-  selectedOfficer.value = o
+  deleteTitle.value = 'Hapus Pengurus Kelas'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus '${o.member?.nama || ''}' dari jabatan ${o.jabatan}? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('class_officers').delete().eq('id', o.id)
+    if (error) throw error
+    selectedIds.value = omitKey(selectedIds.value, o.id)
+    await refresh()
+  }
+  deleteModalOpen.value = true
+}
+
+function confirmBulkDelete() {
+  const ids = Object.keys(selectedIds.value)
+  if (!ids.length) return
+  deleteTitle.value = 'Hapus Pengurus Terpilih'
+  deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} pengurus yang dipilih? Tindakan ini bersifat permanen.`
+  pendingDeleteAction = async () => {
+    const { error } = await client.from('class_officers').delete().in('id', ids)
+    if (error) throw error
+    clearSelection()
+    await refresh()
+  }
   deleteModalOpen.value = true
 }
 
 async function executeDelete() {
-  if (!selectedOfficer.value) return
+  if (!pendingDeleteAction) return
   deleteLoading.value = true
   try {
-    const { error } = await client.from('class_officers').delete().eq('id', selectedOfficer.value.id)
-    if (error) toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-    else {
-      deleteModalOpen.value = false
-      await refresh()
-    }
+    await pendingDeleteAction()
+    deleteModalOpen.value = false
   } catch (e: any) {
     toast.add({ title: 'Gagal menghapus', description: e.message, color: 'error', icon: 'i-lucide-circle-x' })
   } finally {
@@ -227,19 +280,33 @@ const memberOpts = computed(() => members.value?.map(m => ({
       />
       <USelect v-model="filterJabatan" :items="jabatanFilterOpts" size="sm" class="sm:w-48" aria-label="Filter jabatan" />
       <UInput v-model="searchQuery" placeholder="Cari nama atau jabatan..." size="sm" class="sm:w-60" aria-label="Cari pengurus" />
-      <p class="text-xs text-muted sm:ml-auto">{{ filteredOfficers.length }} pengurus</p>
+      <div class="flex items-center gap-2 sm:ml-auto">
+        <p class="text-xs text-muted">{{ filteredOfficers.length }} pengurus</p>
+        <template v-if="selectedCount">
+          <UButton size="xs" color="error" variant="subtle" icon="i-lucide-trash-2" :label="`Hapus ${selectedCount} Terpilih`" @click="confirmBulkDelete" />
+          <UButton size="xs" variant="ghost" label="Batal" @click="clearSelection" />
+        </template>
+      </div>
     </div>
 
     <UCard>
       <!-- Mobile: kartu per pengurus -->
       <div class="space-y-3 md:hidden">
-        <div v-for="o in filteredOfficers" :key="o.id" class="rounded-lg border border-default p-3">
+        <div v-for="o in filteredOfficers" :key="o.id" class="rounded-lg border border-default p-3" :class="isSelected(o.id) ? 'bg-primary/5' : ''">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="font-medium wrap-break-words">{{ o.member?.nama }}</p>
-              <p class="text-xs text-muted wrap-break-words">
-                {{ o.jabatan }}<span v-if="o.mata_kuliah"> · {{ o.mata_kuliah }}</span>
-              </p>
+            <div class="flex min-w-0 items-start gap-2">
+              <UCheckbox
+                class="mt-0.5"
+                :model-value="isSelected(o.id)"
+                :aria-label="`Pilih pengurus ${o.member?.nama || ''}`"
+                @update:model-value="toggleSelected(o.id)"
+              />
+              <div class="min-w-0">
+                <p class="font-medium wrap-break-words">{{ o.member?.nama }}</p>
+                <p class="text-xs text-muted wrap-break-words">
+                  {{ o.jabatan }}<span v-if="o.mata_kuliah"> · {{ o.mata_kuliah }}</span>
+                </p>
+              </div>
             </div>
             <div class="flex shrink-0">
               <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(o)" />
@@ -267,6 +334,13 @@ const memberOpts = computed(() => members.value?.map(m => ({
         <table class="w-full table-fixed text-sm">
           <thead>
             <tr class="border-b border-default">
+              <th class="w-10 py-2">
+                <UCheckbox
+                  :model-value="pageSelectState"
+                  aria-label="Pilih semua pengurus"
+                  @update:model-value="toggleSelectAllPage"
+                />
+              </th>
               <th class="w-20 text-left py-2">Urutan</th>
               <th class="text-left py-2">Nama</th>
               <th class="w-64 text-left py-2 pr-2">Jabatan</th>
@@ -275,7 +349,19 @@ const memberOpts = computed(() => members.value?.map(m => ({
             </tr>
           </thead>
           <tbody>
-            <tr v-for="o in filteredOfficers" :key="o.id" class="border-b border-default/50">
+            <tr
+              v-for="o in filteredOfficers"
+              :key="o.id"
+              class="border-b border-default/50"
+              :class="isSelected(o.id) ? 'bg-primary/5' : ''"
+            >
+              <td class="py-2">
+                <UCheckbox
+                  :model-value="isSelected(o.id)"
+                  :aria-label="`Pilih pengurus ${o.member?.nama || ''}`"
+                  @update:model-value="toggleSelected(o.id)"
+                />
+              </td>
               <td class="py-2">{{ o.urutan }}</td>
               <td class="py-2 pr-8">
                 <p class="truncate" :title="o.member?.nama">{{ o.member?.nama }}</p>
@@ -292,7 +378,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
               </td>
             </tr>
             <tr v-if="!filteredOfficers.length">
-              <td colspan="5" class="py-6 text-center text-sm text-muted">
+              <td colspan="6" class="py-6 text-center text-sm text-muted">
                 {{ officers?.length ? 'Tidak ada pengurus yang cocok dengan filter atau pencarian.' : 'Belum ada pengurus.' }}
               </td>
             </tr>
@@ -303,7 +389,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
 
     <UModal v-model:open="modalOpen">
       <template #content>
-        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
           <div class="flex items-center justify-between pb-4 border-b border-default/30">
             <div class="flex items-center gap-3">
@@ -372,8 +458,8 @@ const memberOpts = computed(() => members.value?.map(m => ({
     <!-- Modal Konfirmasi Hapus -->
     <ConfirmModal
       v-model:open="deleteModalOpen"
-      title="Hapus Pengurus Kelas"
-      :description="`Apakah Anda yakin ingin menghapus '${selectedOfficer?.member?.nama || ''}' dari jabatan ${selectedOfficer?.jabatan || ''}? Tindakan ini bersifat permanen.`"
+      :title="deleteTitle"
+      :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
     />
