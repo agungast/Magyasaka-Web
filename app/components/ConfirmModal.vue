@@ -22,7 +22,7 @@ const emit = defineEmits<{
 <template>
   <UModal :open="open" @update:open="emit('update:open', $event)">
     <template #content>
-      <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+      <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl w-[calc(100vw-1rem)] max-w-lg">
         <div class="flex items-start gap-4">
           <div class="w-12 h-12 rounded-2xl bg-error/10 border border-error/20 text-error flex items-center justify-center shrink-0 shadow-sm">
             <UIcon name="i-lucide-trash-2" class="text-2xl" />
@@ -33,7 +33,7 @@ const emit = defineEmits<{
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-3 pt-4 border-t border-default/30">
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-default/30">
           <UButton
             variant="outline"
             color="neutral"

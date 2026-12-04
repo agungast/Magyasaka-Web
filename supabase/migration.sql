@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS public.projects (
   teknologi TEXT[],
   anggota TEXT[],
   is_highlighted BOOLEAN DEFAULT FALSE,
-  kategori TEXT DEFAULT 'akademik',
+  kategori TEXT[] DEFAULT ARRAY['akademik'],
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

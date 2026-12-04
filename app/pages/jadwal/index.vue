@@ -113,18 +113,27 @@ const totalSKS = computed(() =>
       </div>
     </div>
 
-    <!-- Semester tabs -->
-    <div v-if="sortedSemesters.length" class="scrollbar-subtle flex gap-2 overflow-x-auto pb-2 mb-6">
-      <UButton
-        v-for="sem in sortedSemesters"
-        :key="sem.id"
-        :label="`Sem ${sem.nomor} ${sem.tipe}`"
-        :color="activeSemesterId === sem.id ? 'primary' : 'neutral'"
-        :variant="activeSemesterId === sem.id ? 'solid' : 'ghost'"
-        size="sm"
-        @click="selectedSemesterId = sem.id"
+    <!-- Semester tabs: dropdown di mobile, chip di sm ke atas -->
+    <template v-if="sortedSemesters.length">
+      <USelect
+        :model-value="activeSemesterId"
+        :items="sortedSemesters.map((sem: any) => ({ label: `Sem ${sem.nomor} ${sem.tipe}`, value: sem.id }))"
+        class="sm:hidden w-full mb-6"
+        aria-label="Pilih semester"
+        @update:model-value="(id: string) => { selectedSemesterId = id }"
       />
-    </div>
+      <div class="scrollbar-subtle hidden sm:flex gap-2 overflow-x-auto pb-2 mb-6">
+        <UButton
+          v-for="sem in sortedSemesters"
+          :key="sem.id"
+          :label="`Sem ${sem.nomor} ${sem.tipe}`"
+          :color="activeSemesterId === sem.id ? 'primary' : 'neutral'"
+          :variant="activeSemesterId === sem.id ? 'solid' : 'ghost'"
+          size="sm"
+          @click="selectedSemesterId = sem.id"
+        />
+      </div>
+    </template>
 
     <!-- Menunggu data semester (navigasi client-side bersifat lazy) -->
     <div v-if="loadingData" class="py-16 text-center text-muted">

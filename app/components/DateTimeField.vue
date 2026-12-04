@@ -169,14 +169,14 @@ watch(() => props.modelValue, (v) => {
 
           <!-- Time selection -->
           <div>
-            <div class="text-[10px] font-semibold text-dimmed uppercase tracking-wider mb-1.5">Waktu</div>
+            <div class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-1.5">Waktu</div>
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] font-semibold text-dimmed uppercase tracking-wider mb-1">Jam</label>
+                <label class="block text-xs font-semibold text-dimmed uppercase tracking-wider mb-1">Jam</label>
                 <USelect v-model="hour" :items="hourOptions" size="sm" class="w-full" />
               </div>
               <div>
-                <label class="block text-[10px] font-semibold text-dimmed uppercase tracking-wider mb-1">Menit</label>
+                <label class="block text-xs font-semibold text-dimmed uppercase tracking-wider mb-1">Menit</label>
                 <USelect v-model="minute" :items="minuteOptions" size="sm" class="w-full" />
               </div>
             </div>

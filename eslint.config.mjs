@@ -30,6 +30,10 @@ const customClasses = [
   'dark',
   'date-field',
   'scrollbar-subtle',
+  'maint-enter',
+  'maint-halo',
+  'maint-crest',
+  'maint-dot',
   // Editor menganggap ini valid, tapi plugin ESLint tidak mengenalinya.
   'wrap-break-words'
 ]

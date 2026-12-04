@@ -56,6 +56,10 @@ const statusLabel = computed(() => (props.member.status || 'aktif').toLowerCase(
           :src="member.foto_url"
           :alt="member.nama"
           class="w-12 h-12 rounded-full object-cover border-2 border-default/50"
+          loading="lazy"
+          decoding="async"
+          width="48"
+          height="48"
         >
         <div
           v-else
@@ -87,7 +91,7 @@ const statusLabel = computed(() => (props.member.status || 'aktif').toLowerCase(
       <!-- Badge status "aktif": chip success statis, tanpa kedip -->
       <span
         v-if="isActive"
-        class="accent inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
+        class="accent inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
         :style="{ '--accent': 'var(--ui-color-success-500)' }"
       >
         <span class="inline-flex rounded-full h-1.5 w-1.5" :style="{ backgroundColor: 'var(--ui-color-success-500)' }" />

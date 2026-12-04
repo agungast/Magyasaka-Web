@@ -124,6 +124,7 @@ export interface Database {
           tanggal_kegiatan: string
           is_featured?: boolean | null
           cover_url?: string | null
+          cover_thumb_url?: string | null
           created_at?: string | null
           updated_at?: string | null
           photos?: Database['public']['Tables']['photos']['Row'][]
@@ -137,7 +138,9 @@ export interface Database {
           id: string
           album_id: string
           url: string
+          thumb_url?: string | null
           caption?: string | null
+          urutan?: number | null
           file_hash?: string | null
           created_at?: string | null
         }
@@ -160,6 +163,7 @@ export interface Database {
           deskripsi: string
           detail: string
           thumbnail_url?: string | null
+          thumb_url?: string | null
           screenshots?: string[] | null
           repo_url?: string | null
           website_url?: string | null
@@ -167,7 +171,7 @@ export interface Database {
           teknologi: string[]
           anggota: string[]
           is_highlighted: boolean
-          kategori: string
+          kategori: string[]
           tanggal_selesai?: string | null
           created_at?: string | null
           updated_at?: string | null

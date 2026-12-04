@@ -248,7 +248,36 @@ async function executeDelete() {
       </div>
     </div>
 
-    <UCard>
+    <!-- Kartu mobile; tabel hanya desktop -->
+    <div class="md:hidden space-y-3 mb-4">
+      <UCard v-for="a in pagedItems" :key="a.id" :class="isSelected(a.id) ? 'ring-2 ring-primary/40' : ''">
+        <div class="flex items-start gap-2">
+          <UCheckbox
+            class="mt-0.5"
+            :model-value="isSelected(a.id)"
+            :aria-label="`Pilih pengumuman ${a.judul}`"
+            @update:model-value="toggleSelected(a.id)"
+          />
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ a.judul }}</p>
+            <p class="text-xs text-muted mt-1 line-clamp-2">{{ a.konten }}</p>
+            <div class="flex flex-wrap items-center gap-2 mt-2">
+              <UBadge :label="a.kategori" variant="outline" size="xs" class="capitalize" />
+              <UBadge :label="a.is_pinned ? 'Pinned' : 'Tidak pinned'" :color="a.is_pinned ? 'warning' : 'neutral'" variant="subtle" size="xs" />
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-1 pt-3 mt-3 border-t border-default/50">
+          <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(a)" />
+          <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(a)" />
+        </div>
+      </UCard>
+      <UCard v-if="!pagedItems.length" class="text-center py-6 text-sm text-muted">
+        {{ items?.length ? 'Tidak ada pengumuman yang cocok dengan filter atau pencarian.' : 'Belum ada pengumuman.' }}
+      </UCard>
+    </div>
+
+    <UCard class="hidden md:block">
       <div class="overflow-x-auto">
         <table class="w-full min-w-160 table-fixed text-sm">
           <thead>
@@ -308,7 +337,7 @@ async function executeDelete() {
       :page-size-options="[10, 20, 50, 100]"
     />
 
-    <UModal v-model:open="modalOpen">
+    <UModal v-model:open="modalOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
       <template #content>
         <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
           <!-- Header -->
@@ -365,11 +394,11 @@ async function executeDelete() {
               </p>
             </div>
 
-            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
+            <p class="text-xs text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->
-          <div class="flex items-center justify-end gap-3 pt-4 border-t border-default/30">
+          <div class="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-default/30">
             <UButton variant="outline" color="neutral" label="Batal" size="md" class="rounded-xl px-4" @click="modalOpen = false" />
             <UButton :loading="loading" label="Simpan Pengumuman" color="primary" icon="i-lucide-check" size="md" class="rounded-xl px-5 shadow-sm" @click="save" />
           </div>

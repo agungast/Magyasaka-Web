@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useAlbums } from '~/composables/useData'
-import { isVideoUrl } from '~/composables/useGalleryUpload'
+import { thumbSrcSet } from '~/utils/image'
 // Fase 3: Galeri Kegiatan
 useSeoMeta({ title: 'Galeri - Magyasaka' })
 
@@ -82,13 +82,13 @@ function formatDate(dateStr: string) {
 }
 
 function getPhotoCount(album: any) {
-  return album.photos?.length || 0
+  // photos(count) dari PostgREST; fallback ke array penuh.
+  return album.photos?.[0]?.count ?? album.photos?.length ?? 0
 }
 
-// Cover album: pakai cover_url, atau foto (gambar) pertama yang bukan video.
+// Cover album: thumbnail eksplisit bila ada, fallback cover_url asli.
 function coverOf(album: any) {
-  if (album.cover_url) return album.cover_url
-  return album.photos?.find((p: any) => !isVideoUrl(p.url))?.url || null
+  return album.cover_thumb_url || album.cover_url || null
 }
 </script>
 
@@ -160,7 +160,17 @@ function coverOf(album: any) {
             <!-- Cover placeholder -->
             <Plate class="mb-4">
               <div v-if="coverOf(album)" class="w-full h-full">
-                <img :src="coverOf(album)" :alt="album.nama" class="w-full h-full object-cover" />
+                <img
+                  :src="coverOf(album)"
+                  :srcset="thumbSrcSet(album.cover_thumb_url)"
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  :alt="album.nama"
+                  class="w-full h-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                  width="800"
+                  height="400"
+                />
               </div>
               <div v-else class="w-full h-full flex items-center justify-center">
                 <span class="text-xs text-muted">{{ getPhotoCount(album) }} foto</span>
@@ -206,7 +216,17 @@ function coverOf(album: any) {
           <UCard class="card-hover h-full">
             <Plate class="mb-3">
               <div v-if="coverOf(album)" class="w-full h-full">
-                <img :src="coverOf(album)" :alt="album.nama" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                <img
+                  :src="coverOf(album)"
+                  :srcset="thumbSrcSet(album.cover_thumb_url)"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
+                  :alt="album.nama"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  loading="lazy"
+                  decoding="async"
+                  width="400"
+                  height="400"
+                />
               </div>
               <div v-else class="w-full h-full flex items-center justify-center">
                 <UIcon name="i-lucide-camera" class="text-3xl text-muted" />

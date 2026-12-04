@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
 import { useProjects } from '~/composables/useData'
 import { formatDateId } from '~/utils/date'
+import { projectKategoriLabel, projectKategoris } from '~/utils/project'
 // Fase 3: Katalog Proyek Kelas
 useSeoMeta({ title: 'Proyek Kelas - Magyasaka' })
 
@@ -17,21 +18,32 @@ const itemsPerPage = 9
 
 const allProjects = computed(() => (projects.value || []))
 
+const FEATURED_LIMIT = 4
 const highlightedProjects = computed(() =>
-  allProjects.value.filter((p: any) => p.is_highlighted)
+  allProjects.value.filter((p: any) => p.is_highlighted).slice(0, FEATURED_LIMIT)
 )
 
 // Sorotan sudah tampil di atas; jangan ulang proyek yang sama di daftar bawah.
-const otherProjects = computed(() => allProjects.value.filter((p: any) => !p.is_highlighted))
+// Proyek unggulan di luar kuota tetap tampil di daftar biasa.
+const otherProjects = computed(() => {
+  const shown = new Set(highlightedProjects.value.map((p: any) => p.id))
+  return allProjects.value.filter((p: any) => !shown.has(p.id))
+})
 
 const kategoriOptions = computed(() => {
-  const names = Array.from(new Set(allProjects.value.map((p: any) => p.kategori).filter(Boolean))) as string[]
+  const names = Array.from(new Set(allProjects.value.flatMap((p: any) => projectKategoris(p.kategori)))) as string[]
   names.sort((a, b) => a.localeCompare(b))
   return [
     { label: 'Semua kategori', value: 'semua' },
-    ...names.map(n => ({ label: n, value: n }))
+    ...names.map(n => ({ label: projectKategoriLabel(n), value: n }))
   ]
 })
+
+// Proyek tanpa kategori tetap tampil sebagai "umum".
+const kategoris = (p: any) => {
+  const list = projectKategoris(p.kategori)
+  return list.length ? list : ['umum']
+}
 
 const hasFilter = computed(() =>
   !!searchQuery.value.trim()
@@ -47,7 +59,7 @@ const filteredProjects = computed(() => {
   const from = dateOnly(dateFrom.value)
   const to = dateOnly(dateTo.value)
   return allProjects.value.filter((p: any) => {
-    if (filterKategori.value !== 'semua' && p.kategori !== filterKategori.value) return false
+    if (filterKategori.value !== 'semua' && !projectKategoris(p.kategori).includes(filterKategori.value)) return false
     if (q) {
       const haystack = [
         p.nama,
@@ -156,7 +168,7 @@ const kategoriColors: Record<string, string> = {
           class="group"
         >
           <UCard class="card-hover h-full border-2 border-amber-500/20 hover:border-amber-500/40">
-            <div class="flex items-start gap-2 mb-3">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
               <UBadge
                 label="⭐ Unggulan"
                 class="accent"
@@ -165,9 +177,11 @@ const kategoriColors: Record<string, string> = {
                 size="xs"
               />
               <UBadge
-                :label="project.kategori || 'umum'"
+                v-for="kategori in kategoris(project)"
+                :key="kategori"
+                :label="projectKategoriLabel(kategori)"
                 class="accent-text"
-                :style="{ '--accent': kategoriColors[project.kategori || 'umum'] || '#6366f1' }"
+                :style="{ '--accent': kategoriColors[kategori] || '#6366f1' }"
                 variant="outline"
                 size="xs"
               />
@@ -214,17 +228,27 @@ const kategoriColors: Record<string, string> = {
             <!-- Thumbnail placeholder -->
             <Plate class="mb-3">
               <div v-if="project.thumbnail_url" class="w-full h-full">
-                <img :src="project.thumbnail_url" :alt="project.nama" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                <img
+                  :src="project.thumb_url || project.thumbnail_url"
+                  :alt="project.nama"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  loading="lazy"
+                  decoding="async"
+                  width="400"
+                  height="400"
+                />
               </div>
               <div v-else class="w-full h-full flex items-center justify-center">
                 <UIcon name="i-lucide-code-2" class="text-3xl text-muted" />
               </div>
             </Plate>
-            <div class="flex items-center gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
               <UBadge
-                :label="project.kategori || 'umum'"
+                v-for="kategori in kategoris(project)"
+                :key="kategori"
+                :label="projectKategoriLabel(kategori)"
                 class="accent-text"
-                :style="{ '--accent': kategoriColors[project.kategori || 'umum'] || '#6366f1' }"
+                :style="{ '--accent': kategoriColors[kategori] || '#6366f1' }"
                 variant="outline"
                 size="xs"
               />

@@ -20,7 +20,7 @@ const sizeOptions = computed(() => (props.pageSizeOptions || []).map(n => ({ lab
 <template>
   <div v-if="total > (pageSizeOptions?.length ? Math.min(...pageSizeOptions) : itemsPerPage)" class="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4">
     <p class="text-xs text-muted">{{ total }} data</p>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <USelect
         v-if="sizeOptions.length"
         :model-value="itemsPerPage"

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { useSeoMeta } from '#app'
-import { useSupabaseClient, useSupabaseUser } from '#imports'
+import { useHead, useSeoMeta } from '#app'
+import { useColorMode, useSupabaseClient, useSupabaseUser } from '#imports'
 import { useEventListener } from '@vueuse/core'
 import { useSearch } from '~/composables/useSearch'
 useSeoMeta({
@@ -17,6 +17,13 @@ const { isSearchOpen, openSearch, closeSearch, searchQuery, searchResults } = us
 
 const user = useSupabaseUser()
 const supabase = useSupabaseClient()
+const colorMode = useColorMode()
+useHead({
+  meta: [{
+    name: 'theme-color',
+    content: computed(() => colorMode.value === 'dark' ? '#05080c' : '#fbfcfe')
+  }]
+})
 const router = useRouter()
 const isLoggedIn = computed(() => !!user.value)
 

@@ -1,0 +1,438 @@
+{
+  "generatedAt": "2026-12-04T08:47:00.998Z",
+  "base": "http://localhost:3211",
+  "results": [
+    {
+      "path": "/",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-320.png"
+    },
+    {
+      "path": "/",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-360.png"
+    },
+    {
+      "path": "/",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-390.png"
+    },
+    {
+      "path": "/",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-768.png"
+    },
+    {
+      "path": "/",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-1024.png"
+    },
+    {
+      "path": "/",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/home-home-1440.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-320.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-360.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-390.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-768.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-1024.png"
+    },
+    {
+      "path": "/jadwal",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/jadwal-jadwal-1440.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-320.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-360.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-390.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-768.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-1024.png"
+    },
+    {
+      "path": "/galeri",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/galeri-galeri-1440.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-320.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-360.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-390.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-768.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-1024.png"
+    },
+    {
+      "path": "/proyek",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/proyek-proyek-1440.png"
+    },
+    {
+      "path": "/login",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-320.png"
+    },
+    {
+      "path": "/login",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-360.png"
+    },
+    {
+      "path": "/login",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-390.png"
+    },
+    {
+      "path": "/login",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-768.png"
+    },
+    {
+      "path": "/login",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-1024.png"
+    },
+    {
+      "path": "/login",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/login-login-1440.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-320.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-360.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-390.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-768.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-1024.png"
+    },
+    {
+      "path": "/admin/pengumuman",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_pengumuman-admin_pengumuman-1440.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-320.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-360.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-390.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-768.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-1024.png"
+    },
+    {
+      "path": "/admin/proyek",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_proyek-admin_proyek-1440.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 320,
+      "vw": 320,
+      "scrollWidth": 320,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-320.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 360,
+      "vw": 360,
+      "scrollWidth": 360,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-360.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 390,
+      "vw": 390,
+      "scrollWidth": 390,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-390.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 768,
+      "vw": 768,
+      "scrollWidth": 768,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-768.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 1024,
+      "vw": 1024,
+      "scrollWidth": 1024,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-1024.png"
+    },
+    {
+      "path": "/admin/semester",
+      "width": 1440,
+      "vw": 1440,
+      "scrollWidth": 1440,
+      "horizontalOverflow": false,
+      "offenders": [],
+      "screenshot": "shots/audit/responsive/admin_semester-admin_semester-1440.png"
+    }
+  ]
+}

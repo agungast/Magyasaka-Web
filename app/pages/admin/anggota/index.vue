@@ -303,7 +303,7 @@ function removePhoto() {
                 @update:model-value="toggleSelected(m.id)"
               />
               <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-9 h-9 rounded-full object-cover shrink-0" />
-              <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
+              <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
               <div class="min-w-0">
                 <p class="font-medium wrap-break-words">{{ m.nama }}</p>
                 <p class="text-xs text-muted">{{ m.nim }}</p>
@@ -367,7 +367,7 @@ function removePhoto() {
               <td class="py-2">
                 <div class="flex items-center gap-2">
                   <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-8 h-8 rounded-full object-cover shrink-0" />
-                  <div v-else class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
+                  <div v-else class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
                   <span class="truncate">{{ m.nama }}</span>
                 </div>
               </td>
@@ -471,7 +471,7 @@ function removePhoto() {
               <p v-if="formErrors.status" class="text-xs text-error mt-1">{{ formErrors.status }}</p>
             </div>
 
-            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
+            <p class="text-xs text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

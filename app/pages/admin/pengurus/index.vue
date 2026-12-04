@@ -443,7 +443,7 @@ const memberOpts = computed(() => members.value?.map(m => ({
               </div>
             </div>
 
-            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
+            <p class="text-xs text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

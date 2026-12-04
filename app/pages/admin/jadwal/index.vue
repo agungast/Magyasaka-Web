@@ -592,7 +592,7 @@ async function executeDelete() {
                       <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                       <span class="text-xs font-semibold text-default">Jam Mulai</span>
                     </div>
-                    <span class="text-[11px] font-mono text-muted">{{ form.jam_mulai }} WIB</span>
+                    <span class="text-xs font-mono text-muted">{{ form.jam_mulai }} WIB</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <USelect v-model="startHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_mulai = ''; formErrors.jam_selesai = ''" />
@@ -612,7 +612,7 @@ async function executeDelete() {
                       <div class="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
                       <span class="text-xs font-semibold text-default">Jam Selesai</span>
                     </div>
-                    <span class="text-[11px] font-mono text-muted">{{ form.jam_selesai }} WIB</span>
+                    <span class="text-xs font-mono text-muted">{{ form.jam_selesai }} WIB</span>
                   </div>
                   <div class="flex items-center gap-2">
                     <USelect v-model="endHour" :items="hourOptions" size="md" class="flex-1 text-center font-mono" @update:model-value="formErrors.jam_selesai = ''" />
@@ -625,7 +625,7 @@ async function executeDelete() {
 
               <!-- Pilihan Cepat Slot Perkuliahan -->
               <div class="pt-1">
-                <span class="text-[11px] font-medium text-muted block mb-1.5">Pilihan Cepat Sesi Kuliah:</span>
+                <span class="text-xs font-medium text-muted block mb-1.5">Pilihan Cepat Sesi Kuliah:</span>
                 <div class="flex flex-wrap gap-1.5">
                   <button
                     v-for="preset in timePresets"
@@ -657,7 +657,7 @@ async function executeDelete() {
               </div>
             </div>
 
-            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
+            <p class="text-xs text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->

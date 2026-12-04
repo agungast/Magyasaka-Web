@@ -1,0 +1,3095 @@
+[
+  {
+    "path": "/",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 4392,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Jadwal",
+        "w": 134,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Data Anggota",
+        "w": 141,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      }
+    ],
+    "tinyText": 43,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/jadwal",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 1706,
+    "horizontalOverflow": false,
+    "offenders": [
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 315,
+        "right": 410,
+        "w": 95
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 325,
+        "right": 400,
+        "w": 75
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 418,
+        "right": 508,
+        "w": 90
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 428,
+        "right": 498,
+        "w": 70
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 516,
+        "right": 611,
+        "w": 95
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 526,
+        "right": 601,
+        "w": 75
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 619,
+        "right": 706,
+        "w": 87
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 629,
+        "right": 696,
+        "w": 67
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 7 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 6 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 5 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 4 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 3 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 2 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 1 Ganjil",
+        "w": 87,
+        "h": 28
+      }
+    ],
+    "tinyText": 12,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/tugas",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 2942,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari tugas",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Akan datang (11)",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua tipe",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "First page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Previous page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "1",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "2",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Next page",
+        "w": 32,
+        "h": 32
+      }
+    ],
+    "tinyText": 86,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/anggota",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 4347,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Pengurus",
+        "w": 126,
+        "h": 28
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari nama atau NIM",
+        "w": 270,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Urutkan dari atas ke bawah",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      }
+    ],
+    "tinyText": 71,
+    "images": {
+      "total": 23,
+      "noAlt": 0,
+      "noLazy": 23,
+      "oversized": 23
+    },
+    "h1": 1
+  },
+  {
+    "path": "/galeri",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 2715,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari album",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      }
+    ],
+    "tinyText": 25,
+    "images": {
+      "total": 5,
+      "noAlt": 0,
+      "noLazy": 5,
+      "oversized": 5
+    },
+    "h1": 1
+  },
+  {
+    "path": "/proyek",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 3534,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari proyek",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua kategori",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      }
+    ],
+    "tinyText": 118,
+    "images": {
+      "total": 3,
+      "noAlt": 0,
+      "noLazy": 3,
+      "oversized": 3
+    },
+    "h1": 1
+  },
+  {
+    "path": "/login",
+    "viewport": "mobile",
+    "scheme": "light",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 1420,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 326,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 326,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Tampilkan password",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Masuk",
+        "w": 326,
+        "h": 36
+      }
+    ],
+    "tinyText": 2,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 4392,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Jadwal",
+        "w": 134,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Data Anggota",
+        "w": 141,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      }
+    ],
+    "tinyText": 43,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/jadwal",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 1706,
+    "horizontalOverflow": false,
+    "offenders": [
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 315,
+        "right": 410,
+        "w": 95
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 325,
+        "right": 400,
+        "w": 75
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 418,
+        "right": 508,
+        "w": 90
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 428,
+        "right": 498,
+        "w": 70
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 516,
+        "right": 611,
+        "w": 95
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 526,
+        "right": 601,
+        "w": 75
+      },
+      {
+        "tag": "BUTTON",
+        "cls": "rounded-md font-medium inline-flex items-center disabled:cursor-not-allowed aria-disabled:",
+        "left": 619,
+        "right": 706,
+        "w": 87
+      },
+      {
+        "tag": "SPAN",
+        "cls": "truncate",
+        "left": 629,
+        "right": 696,
+        "w": 67
+      }
+    ],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 7 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 6 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 5 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 4 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 3 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 2 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 1 Ganjil",
+        "w": 87,
+        "h": 28
+      }
+    ],
+    "tinyText": 12,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/tugas",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 2942,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari tugas",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Akan datang (11)",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua tipe",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "First page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Previous page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "1",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "2",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Next page",
+        "w": 32,
+        "h": 32
+      }
+    ],
+    "tinyText": 86,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/anggota",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 4347,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Pengurus",
+        "w": 126,
+        "h": 28
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari nama atau NIM",
+        "w": 270,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Urutkan dari atas ke bawah",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      }
+    ],
+    "tinyText": 71,
+    "images": {
+      "total": 23,
+      "noAlt": 0,
+      "noLazy": 23,
+      "oversized": 23
+    },
+    "h1": 1
+  },
+  {
+    "path": "/galeri",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 2715,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari album",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      }
+    ],
+    "tinyText": 25,
+    "images": {
+      "total": 5,
+      "noAlt": 0,
+      "noLazy": 5,
+      "oversized": 5
+    },
+    "h1": 1
+  },
+  {
+    "path": "/proyek",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 3534,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari proyek",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua kategori",
+        "w": 358,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 175,
+        "h": 38
+      }
+    ],
+    "tinyText": 118,
+    "images": {
+      "total": 3,
+      "noAlt": 0,
+      "noLazy": 3,
+      "oversized": 3
+    },
+    "h1": 1
+  },
+  {
+    "path": "/login",
+    "viewport": "mobile",
+    "scheme": "dark",
+    "vw": 390,
+    "vh": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 1420,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 326,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 326,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Tampilkan password",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Masuk",
+        "w": 326,
+        "h": 36
+      }
+    ],
+    "tinyText": 2,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 3576,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Jadwal",
+        "w": 134,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Data Anggota",
+        "w": 141,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      },
+      {
+        "tag": "A",
+        "text": "Semua",
+        "w": 81,
+        "h": 28
+      }
+    ],
+    "tinyText": 44,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/jadwal",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 1422,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 7 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 6 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 5 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 4 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 3 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 2 Genap",
+        "w": 95,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 1 Ganjil",
+        "w": 87,
+        "h": 28
+      }
+    ],
+    "tinyText": 12,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/tugas",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 2397,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari tugas",
+        "w": 344,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Akan datang (11)",
+        "w": 192,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua tipe",
+        "w": 160,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "First page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Previous page",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "1",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "2",
+        "w": 32,
+        "h": 32
+      }
+    ],
+    "tinyText": 86,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/anggota",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 2652,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Pengurus",
+        "w": 126,
+        "h": 28
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari nama atau NIM",
+        "w": 245,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Urutkan dari atas ke bawah",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Kontak Email",
+        "w": 115,
+        "h": 28
+      }
+    ],
+    "tinyText": 71,
+    "images": {
+      "total": 23,
+      "noAlt": 0,
+      "noLazy": 23,
+      "oversized": 23
+    },
+    "h1": 1
+  },
+  {
+    "path": "/galeri",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 1827,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari album",
+        "w": 404,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      }
+    ],
+    "tinyText": 25,
+    "images": {
+      "total": 5,
+      "noAlt": 0,
+      "noLazy": 5,
+      "oversized": 5
+    },
+    "h1": 1
+  },
+  {
+    "path": "/proyek",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 2314,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari proyek",
+        "w": 200,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua kategori",
+        "w": 192,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      }
+    ],
+    "tinyText": 118,
+    "images": {
+      "total": 3,
+      "noAlt": 0,
+      "noLazy": 3,
+      "oversized": 3
+    },
+    "h1": 1
+  },
+  {
+    "path": "/login",
+    "viewport": "ipad",
+    "scheme": "light",
+    "vw": 768,
+    "vh": 1024,
+    "scrollWidth": 768,
+    "scrollHeight": 1422,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Buka menu",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Tampilkan password",
+        "w": 28,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Masuk",
+        "w": 400,
+        "h": 36
+      }
+    ],
+    "tinyText": 2,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 2924,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Jadwal",
+        "w": 134,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Data Anggota",
+        "w": 141,
+        "h": 36
+      }
+    ],
+    "tinyText": 44,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/jadwal",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1298,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 7 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 6 Genap",
+        "w": 95,
+        "h": 28
+      }
+    ],
+    "tinyText": 12,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/tugas",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 2397,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari tugas",
+        "w": 840,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Akan datang (11)",
+        "w": 192,
+        "h": 32
+      }
+    ],
+    "tinyText": 86,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/anggota",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1692,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Pengurus",
+        "w": 126,
+        "h": 28
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari nama atau NIM",
+        "w": 245,
+        "h": 32
+      }
+    ],
+    "tinyText": 71,
+    "images": {
+      "total": 23,
+      "noAlt": 0,
+      "noLazy": 23,
+      "oversized": 23
+    },
+    "h1": 1
+  },
+  {
+    "path": "/galeri",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1643,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari album",
+        "w": 900,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      }
+    ],
+    "tinyText": 25,
+    "images": {
+      "total": 5,
+      "noAlt": 0,
+      "noLazy": 5,
+      "oversized": 5
+    },
+    "h1": 1
+  },
+  {
+    "path": "/proyek",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1787,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari proyek",
+        "w": 696,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua kategori",
+        "w": 192,
+        "h": 32
+      }
+    ],
+    "tinyText": 118,
+    "images": {
+      "total": 3,
+      "noAlt": 0,
+      "noLazy": 3,
+      "oversized": 3
+    },
+    "h1": 1
+  },
+  {
+    "path": "/login",
+    "viewport": "desktop",
+    "scheme": "light",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1298,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      }
+    ],
+    "tinyText": 2,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 2924,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Jadwal",
+        "w": 134,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Data Anggota",
+        "w": 141,
+        "h": 36
+      }
+    ],
+    "tinyText": 44,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/jadwal",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1298,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 7 Ganjil",
+        "w": 90,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Sem 6 Genap",
+        "w": 95,
+        "h": 28
+      }
+    ],
+    "tinyText": 12,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/tugas",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 2397,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari tugas",
+        "w": 840,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Akan datang (11)",
+        "w": 192,
+        "h": 32
+      }
+    ],
+    "tinyText": 86,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  },
+  {
+    "path": "/anggota",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1692,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Lihat Pengurus",
+        "w": 126,
+        "h": 28
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari nama atau NIM",
+        "w": 245,
+        "h": 32
+      }
+    ],
+    "tinyText": 71,
+    "images": {
+      "total": 23,
+      "noAlt": 0,
+      "noLazy": 23,
+      "oversized": 23
+    },
+    "h1": 1
+  },
+  {
+    "path": "/galeri",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1643,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari album",
+        "w": 900,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pilih tanggal",
+        "w": 148,
+        "h": 38
+      }
+    ],
+    "tinyText": 25,
+    "images": {
+      "total": 5,
+      "noAlt": 0,
+      "noLazy": 5,
+      "oversized": 5
+    },
+    "h1": 1
+  },
+  {
+    "path": "/proyek",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1787,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "Cari proyek",
+        "w": 696,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Semua kategori",
+        "w": 192,
+        "h": 32
+      }
+    ],
+    "tinyText": 118,
+    "images": {
+      "total": 3,
+      "noAlt": 0,
+      "noLazy": 3,
+      "oversized": 3
+    },
+    "h1": 1
+  },
+  {
+    "path": "/login",
+    "viewport": "desktop",
+    "scheme": "dark",
+    "vw": 1440,
+    "vh": 900,
+    "scrollWidth": 1440,
+    "scrollHeight": 1298,
+    "horizontalOverflow": false,
+    "offenders": [],
+    "smallTargets": [
+      {
+        "tag": "A",
+        "text": "MAGYASAKA",
+        "w": 156,
+        "h": 38
+      },
+      {
+        "tag": "A",
+        "text": "Beranda",
+        "w": 102,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Jadwal",
+        "w": 93,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Tugas",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Anggota",
+        "w": 101,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Galeri",
+        "w": 85,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Proyek",
+        "w": 92,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Cari",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to light mode",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Login Pengurus",
+        "w": 32,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 400,
+        "h": 32
+      }
+    ],
+    "tinyText": 2,
+    "images": {
+      "total": 0,
+      "noAlt": 0,
+      "noLazy": 0,
+      "oversized": 0
+    },
+    "h1": 1
+  }
+]

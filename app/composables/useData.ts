@@ -19,7 +19,7 @@ export function useAnnouncements(immediate = true) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('announcements')
-        .select('*')
+        .select('id, judul, konten, kategori, is_pinned, penulis, created_at, updated_at')
         .order('is_pinned', { ascending: false })
         .order('created_at', { ascending: false })
       if (error) throw error
@@ -35,7 +35,7 @@ export function useSchedules(immediate = true) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('schedules')
-        .select('*')
+        .select('id, semester_id, mata_kuliah, dosen, hari, jam_mulai, jam_selesai, ruangan, kode_mk, sks, warna, created_at, updated_at')
         .order('hari')
         .order('jam_mulai')
       if (error) throw error
@@ -51,7 +51,7 @@ export function useSemesters() {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('semesters')
-        .select('*')
+        .select('id, nomor, tipe, tahun_ajaran, created_at')
         .order('nomor')
       if (error) throw error
       return data
@@ -86,7 +86,7 @@ export function useAssignments(immediate = true) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('assignments')
-        .select('*')
+        .select('id, judul, deskripsi, mata_kuliah, tipe, deadline, tanggal_ujian, ruangan_ujian, is_completed, created_at')
         .order('deadline', { ascending: true })
       if (error) throw error
       return data
@@ -131,7 +131,7 @@ export function useAlbums() {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('albums')
-        .select('*, photos(id, url)')
+        .select('id, nama, deskripsi, tanggal_kegiatan, cover_url, cover_thumb_url, is_featured, created_at, photos(count)')
         .order('tanggal_kegiatan', { ascending: false })
       if (error) throw error
       return data
@@ -146,7 +146,7 @@ export function useAlbum(id: string) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('albums')
-        .select('*, photos(*)')
+        .select('id, nama, deskripsi, tanggal_kegiatan, cover_url, cover_thumb_url, is_featured, created_at, photos(id, url, thumb_url, caption, urutan, created_at)')
         .eq('id', id)
         .single()
       if (error) throw error
@@ -162,7 +162,7 @@ export function useProjects(immediate = true) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('projects')
-        .select('*')
+        .select('id, nama, deskripsi, detail, thumbnail_url, thumb_url, screenshots, repo_url, website_url, demo_url, teknologi, anggota, is_highlighted, kategori, tanggal_selesai, created_at, updated_at')
         .order('is_highlighted', { ascending: false })
         .order('created_at', { ascending: false })
       if (error) throw error
@@ -178,7 +178,7 @@ export function useProject(id: string) {
       const client = useSupabaseClient()
       const { data, error } = await client
         .from('projects')
-        .select('*')
+        .select('id, nama, deskripsi, detail, thumbnail_url, thumb_url, screenshots, repo_url, website_url, demo_url, teknologi, anggota, is_highlighted, kategori, tanggal_selesai, created_at, updated_at')
         .eq('id', id)
         .single()
       if (error) throw error

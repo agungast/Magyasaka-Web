@@ -1,5 +1,25 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 /// <reference types="nuxt" />
+
+// CSP Report-Only dulu: Nuxt menyuntikkan inline script tema dan inline style.
+// Ketatkan setelah laporan pelanggaran bersih.
+const connectSrc = "'self' https://unpkg.com https://*.supabase.co wss://*.supabase.co"
+const csp = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+  "worker-src 'self' blob:",
+  `connect-src ${connectSrc}`,
+  "manifest-src 'self'"
+].join('; ')
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -18,11 +38,41 @@ export default defineNuxtConfig({
     families: [
       { name: 'Outfit', provider: 'google', weights: [400, 500, 600, 700, 800] },
       { name: 'Schibsted Grotesk', provider: 'google', weights: [400, 500, 600, 700] },
-      { name: 'Geist Mono', provider: 'google', weights: [400, 500] }
+      { name: 'Geist Mono', provider: 'google', weights: [400] }
     ]
   },
 
-  routeRules: {},
+  routeRules: {
+    '/**': {
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Frame-Options': 'DENY',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+        // HSTS hanya berlaku di HTTPS; browser mengabaikannya di dev HTTP.
+        'Strict-Transport-Security': 'max-age=31536000',
+        'Content-Security-Policy-Report-Only': csp
+      }
+    },
+    // SWR singkat halaman publik; admin/login sengaja tidak dicache.
+    '/': { swr: 60 },
+    '/jadwal': { swr: 60 },
+    '/tugas': { swr: 60 },
+    '/anggota': { swr: 60 },
+    '/anggota/pengurus': { swr: 60 },
+    '/galeri': { swr: 60 },
+    '/galeri/**': { swr: 60 },
+    '/proyek': { swr: 60 },
+    '/proyek/**': { swr: 60 },
+    '/pengumuman': { swr: 60 }
+  },
+
+  runtimeConfig: {
+    public: {
+      // Aktifkan lewat env NUXT_PUBLIC_MAINTENANCE=true.
+      maintenance: false
+    }
+  },
 
   supabase: {
     redirect: false,
@@ -40,8 +90,7 @@ export default defineNuxtConfig({
       title: 'Portal Magyasaka',
       meta: [
         { name: 'description', content: 'Portal & Dashboard resmi Magyasaka 2023' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#05080c' }
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' }
       ],
       link: [
         { rel: 'icon', type: 'image/png', sizes: '64x64', href: '/favicon-64.png' },

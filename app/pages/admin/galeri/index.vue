@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { useGalleryUpload, isMediaFile, isImageFile, isVideoFile, isVideoUrl, estimateCompressionTime, getVideoSizeCategory, MAX_VIDEO_SIZE_MB, MAX_COMPRESSED_VIDEO_MB, validateFileSize, hashFile, type UploadItem } from '~/composables/useGalleryUpload'
+import { useGalleryUpload, isMediaFile, isImageFile, isVideoFile, isVideoUrl, estimateCompressionTime, MAX_VIDEO_SIZE_MB, MAX_COMPRESSED_VIDEO_MB, validateFileSize, hashFile, type UploadItem } from '~/composables/useGalleryUpload'
 
 useSeoMeta({ title: 'Kelola Galeri - Admin Magyasaka' })
 
@@ -232,7 +232,7 @@ function confirmDeletePhoto(p: any) {
     if (album?.cover_url === p.url) {
       const sisa = (album.photos || []).filter((x: any) => x.id !== p.id && !isVideoUrl(x.url))
       const { error: coverError } = await client.from('albums')
-        .update({ cover_url: sisa[0]?.url || null } as any).eq('id', album.id)
+        .update({ cover_url: sisa[0]?.url || null, cover_thumb_url: sisa[0]?.thumb_url || null } as any).eq('id', album.id)
       if (coverError) toast.add({ title: 'Gagal memperbarui cover', description: coverError.message, color: 'error', icon: 'i-lucide-circle-x' })
     }
     await refresh()
@@ -395,7 +395,7 @@ function confirmBulkDelete(album: any) {
       if (deletedUrls.has(album.cover_url)) {
         const sisa = (album.photos || []).filter((p: any) => !ids.includes(p.id) && !isVideoUrl(p.url))
         const { error: coverError } = await client.from('albums')
-          .update({ cover_url: sisa[0]?.url || null } as any).eq('id', album.id)
+          .update({ cover_url: sisa[0]?.url || null, cover_thumb_url: sisa[0]?.thumb_url || null } as any).eq('id', album.id)
         if (coverError) toast.add({ title: 'Gagal memperbarui cover', description: coverError.message, color: 'error', icon: 'i-lucide-circle-x' })
       }
       exitSelectMode(album.id)
@@ -518,10 +518,6 @@ function statusText(item: UploadItem) {
   return 'Menunggu'
 }
 
-function getVideoWarning(file: File) {
-  return uploadWarnings.value.find(w => w.file === file)
-}
-
 function dismissWarning(file: File) {
   uploadWarnings.value = uploadWarnings.value.filter(w => w.file !== file)
 }
@@ -542,11 +538,11 @@ async function startUpload() {
   const batch = uploadItems.value.filter(i => i.status === 'pending' || i.status === 'error')
   if (!batch.length) return
   uploading.value = true
-  const imageUrls: string[] = []
+  const imageUrls: { url: string; thumb?: string | null }[] = []
   for (const item of batch) {
     dismissWarning(item.file)
     const url = await uploadWithSkip(item, false)
-    if (url && isImageFile(item.file)) imageUrls.push(url)
+    if (url && isImageFile(item.file)) imageUrls.push({ url, thumb: item.thumbUrl ?? null })
   }
   // Simpan foto yang berhasil ke tabel photos
   const doneInBatch = batch.filter(i => i.status === 'done' && i.url)
@@ -555,6 +551,7 @@ async function startUpload() {
     const rows = doneInBatch.map(i => ({
       album_id: activeAlbum.value.id,
       url: i.url as string,
+      thumb_url: i.thumbUrl || null,
       caption: null,
       file_hash: i.fileHash || null
     }))
@@ -564,7 +561,7 @@ async function startUpload() {
       if (i.fileHash) existingHashes.value.add(i.fileHash)
     }
     if (!activeAlbum.value.cover_url && imageUrls.length) {
-      await client.from('albums').update({ cover_url: imageUrls[0] } as any).eq('id', activeAlbum.value.id)
+      await client.from('albums').update({ cover_url: imageUrls[0]!.url, cover_thumb_url: imageUrls[0]!.thumb ?? null } as any).eq('id', activeAlbum.value.id)
     }
     await refresh()
   }
@@ -604,6 +601,7 @@ async function skipCompressionAndUpload(item: UploadItem) {
     const { error } = await client.from('photos').insert({
       album_id: activeAlbum.value.id,
       url,
+      thumb_url: item.thumbUrl || null,
       caption: null,
       file_hash: item.fileHash || null
     } as any)
@@ -630,8 +628,8 @@ async function skipCompressionAndUpload(item: UploadItem) {
   uploading.value = false
 }
 
-async function setCover(albumId: string, url: string) {
-  const { error } = await client.from('albums').update({ cover_url: url } as any).eq('id', albumId)
+async function setCover(albumId: string, url: string, thumbUrl?: string | null) {
+  const { error } = await client.from('albums').update({ cover_url: url, cover_thumb_url: thumbUrl ?? null } as any).eq('id', albumId)
   if (error) {
     toast.add({ title: 'Gagal memperbarui cover', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
     return false
@@ -661,7 +659,7 @@ async function setCoverFromLightbox() {
   coverSaving.value = true
   try {
     const url = lightboxPhoto.value.url
-    if (await setCover(lightboxAlbum.value.id, url)) lightboxAlbum.value.cover_url = url
+    if (await setCover(lightboxAlbum.value.id, url, lightboxPhoto.value.thumb_url)) lightboxAlbum.value.cover_url = url
   } finally {
     coverSaving.value = false
   }
@@ -799,14 +797,14 @@ if (import.meta.client) {
             <template v-else>
               <button
                 v-if="!isVideoUrl(p.url) && p.url !== album.cover_url"
-                class="absolute top-1 left-1 bg-primary/80 hover:bg-primary text-white rounded-full p-1 text-[10px] opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                class="absolute top-1 left-1 bg-primary/80 hover:bg-primary text-white rounded-full p-1 text-xs opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 title="Jadikan thumbnail album"
                 aria-label="Jadikan thumbnail album"
-                @click="setCover(album.id, p.url)"
+                @click="setCover(album.id, p.url, p.thumb_url)"
               >
-                <UIcon name="i-lucide-star" class="text-[10px]" />
+                <UIcon name="i-lucide-star" class="text-xs" />
               </button>
-              <span v-if="p.url === album.cover_url" class="absolute top-1 left-1 bg-primary text-white rounded-full px-1.5 py-0.5 text-[10px]">Cover</span>
+              <span v-if="p.url === album.cover_url" class="absolute top-1 left-1 bg-primary text-white rounded-full px-1.5 py-0.5 text-xs">Cover</span>
               <button
                 class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 md:w-4 md:h-4 text-xs flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100"
                 aria-label="Hapus foto"
@@ -948,7 +946,7 @@ if (import.meta.client) {
               </p>
             </div>
 
-            <p class="text-[11px] text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
+            <p class="text-xs text-muted"><span class="text-error font-semibold">*</span> Wajib diisi</p>
           </div>
 
           <!-- Footer Actions -->
@@ -1053,12 +1051,12 @@ if (import.meta.client) {
               <UIcon :name="isImageFile(item.file) ? 'i-lucide-image' : 'i-lucide-video'" class="text-muted shrink-0 mt-0.5" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-medium truncate">{{ item.file.name }}</p>
-                <p class="text-[11px] text-muted">{{ formatSize(item.file.size) }} · {{ statusText(item) }}</p>
-                <p v-if="item.compressionSkipped && item.skipReason" class="text-[10px] text-warning mt-0.5 flex items-center gap-1 flex-wrap">
+                <p class="text-xs text-muted">{{ formatSize(item.file.size) }} · {{ statusText(item) }}</p>
+                <p v-if="item.compressionSkipped && item.skipReason" class="text-xs text-warning mt-0.5 flex items-center gap-1 flex-wrap">
                   <UIcon name="i-lucide-info" class="shrink-0" />
                   <span>{{ item.skipReason }}, diunggah tanpa kompresi</span>
                 </p>
-                <p v-if="item.status === 'error' && item.error" class="text-[10px] text-error mt-0.5 wrap-break-words leading-relaxed">
+                <p v-if="item.status === 'error' && item.error" class="text-xs text-error mt-0.5 wrap-break-words leading-relaxed">
                   {{ item.error }}
                 </p>
               </div>

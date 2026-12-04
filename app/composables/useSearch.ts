@@ -1,7 +1,14 @@
 // Composable untuk pencarian global menggunakan Fuse.js
-import Fuse from 'fuse.js'
 import { computed, ref, watch } from 'vue'
 import { useAnnouncements, useSchedules, useAssignments, useMembers, useProjects } from './useData'
+
+// Fuse di-import dinamis agar tidak masuk bundle entry; hanya saat pencarian dipakai.
+type FuseCtor = typeof import('fuse.js').default
+let FuseCtorRef: FuseCtor | null = null
+async function getFuseCtor(): Promise<FuseCtor> {
+  if (!FuseCtorRef) FuseCtorRef = (await import('fuse.js')).default
+  return FuseCtorRef
+}
 
 interface SearchItem {
   title: string
@@ -87,21 +94,22 @@ export function useSearch() {
     return items
   })
 
-  const fuse = computed(() => {
-    return new Fuse(allItems.value, {
-      keys: ['title', 'description'],
-      threshold: 0.4,
-      includeScore: true,
-      minMatchCharLength: 2
-    })
-  })
+  let requestId = 0
 
-  watch(searchQuery, (query: string) => {
+  watch(searchQuery, async (query: string) => {
+    const id = ++requestId
     if (!query || query.length < 2) {
       searchResults.value = []
       return
     }
-    const results = fuse.value.search(query)
+    const Fuse = await getFuseCtor()
+    const results = new Fuse(allItems.value, {
+      keys: ['title', 'description'],
+      threshold: 0.4,
+      includeScore: true,
+      minMatchCharLength: 2
+    }).search(query)
+    if (id !== requestId) return // query lebih baru sudah dimasukkan
     searchResults.value = results.map((r: any) => r.item).slice(0, 10)
   })
 
@@ -112,6 +120,7 @@ export function useSearch() {
         if (source.status.value !== 'success') source.refresh()
       })
     }
+    void getFuseCtor() // prefetch chunk; hasil tidak ditunggu
     isSearchOpen.value = true
   }
 

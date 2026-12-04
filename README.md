@@ -21,6 +21,10 @@ SUPABASE_KEY=your-anon-key-here
 ```bash
 npx supabase db push
 ```
+Jalankan `supabase/fix_write_policies.sql`, lalu `supabase/storage_policies.sql` di SQL Editor. Detail dan uji akses ada di `supabase/STORAGE-POLICIES.md`.
+
+Sprint 2: jalankan `supabase/migration_photos_thumb.sql`. Foto baru otomatis diberi thumbnail 400 + 800 px; foto lama fallback ke URL asli.
+
 Lalu matikan **Allow new users to sign up** di dashboard Supabase (`Authentication → Providers`).
 
 ## Akun Pengurus
@@ -36,7 +40,12 @@ Masuk sebagai pengurus: `/login` (Supabase Auth) → akses `/admin/*` untuk memb
 
 ## Deploy
 - **Vercel:** import repo → set Environment Variables (`SUPABASE_URL`, `SUPABASE_KEY`) → deploy.
-- **SSR:** sudah aktif (`routeRules` kosong); tidak perlu `ssr:false`.
+- **SSR:** sudah aktif; `routeRules` dipakai untuk security headers. CSP masih Report-Only.
+
+## Maintenance
+Set `NUXT_PUBLIC_MAINTENANCE=true` di Environment Variables Vercel lalu redeploy.
+Semua halaman akan menampilkan layar pemeliharaan (HTTP 503, tanpa navbar/footer).
+Set kembali ke `false` lalu redeploy untuk mengaktifkan situs.
 
 ## Struktur Modul Admin
 `/admin/pengumuman`, `/admin/jadwal`, `/admin/tugas`, `/admin/anggota`, `/admin/galeri`, `/admin/proyek`.

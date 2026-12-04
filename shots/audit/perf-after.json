@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-04T08:39:35.988Z",
+  "base": "http://localhost:3211",
+  "sprint2Remaining": "S2-08",
+  "method": "Chrome DevTools Protocol; cache disabled; Slow 4G = 150ms latency, 1.6Mbps down / 750Kbps up, 4x CPU; 9s settle.",
+  "results": [
+    {
+      "path": "/",
+      "throttle": "slow-4g",
+      "lcp": 6984,
+      "cls": 0,
+      "tbt": 892,
+      "longTaskCount": 3,
+      "domContentLoaded": 9367,
+      "load": 9369,
+      "resources": 34,
+      "transferKB": 1409
+    },
+    {
+      "path": "/galeri",
+      "throttle": "slow-4g",
+      "lcp": 43004,
+      "cls": 0,
+      "tbt": 501,
+      "longTaskCount": 3,
+      "domContentLoaded": 45148,
+      "load": 45169,
+      "resources": 22,
+      "transferKB": 1312
+    },
+    {
+      "path": "/galeri/5eef66fe-9fcb-406d-8c9c-2c2a15dc09b6",
+      "throttle": "slow-4g",
+      "lcp": 6432,
+      "cls": 0,
+      "tbt": 334,
+      "longTaskCount": 1,
+      "domContentLoaded": 8774,
+      "load": 8776,
+      "resources": 22,
+      "transferKB": 1112
+    },
+    {
+      "path": "/",
+      "throttle": "normal",
+      "lcp": 340,
+      "cls": 0.0025,
+      "tbt": 100,
+      "longTaskCount": 1,
+      "domContentLoaded": 401,
+      "load": 403,
+      "resources": 51,
+      "transferKB": 1679
+    },
+    {
+      "path": "/galeri",
+      "throttle": "normal",
+      "lcp": 312,
+      "cls": 0.0002,
+      "tbt": 50,
+      "longTaskCount": 1,
+      "domContentLoaded": 220,
+      "load": 220,
+      "resources": 62,
+      "transferKB": 1801
+    },
+    {
+      "path": "/galeri/5eef66fe-9fcb-406d-8c9c-2c2a15dc09b6",
+      "throttle": "normal",
+      "lcp": 204,
+      "cls": 0.0003,
+      "tbt": 0,
+      "longTaskCount": 0,
+      "domContentLoaded": 218,
+      "load": 218,
+      "resources": 63,
+      "transferKB": 1678
+    }
+  ]
+}

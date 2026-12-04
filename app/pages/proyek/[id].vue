@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { useProject } from '~/composables/useData'
 import { isVideoUrl } from '~/composables/useGalleryUpload'
 import { formatDateId } from '~/utils/date'
+import { projectKategoriLabel, projectKategoris } from '~/utils/project'
 // Fase 3: Detail Proyek
 const route = useRoute()
 const projectId = route.params.id as string
@@ -23,6 +24,11 @@ const kategoriColors: Record<string, string> = {
   AI: '#a855f7',
   akademik: '#f59e0b'
 }
+
+const kategoris = computed(() => {
+  const list = projectKategoris(project.value?.kategori)
+  return list.length ? list : ['umum']
+})
 </script>
 
 <template>
@@ -39,11 +45,13 @@ const kategoriColors: Record<string, string> = {
     <div v-if="project" class="max-w-3xl">
       <!-- Header -->
       <div class="mb-8">
-        <div class="flex items-center gap-2 mb-3">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
           <UBadge
-            :label="project.kategori"
+            v-for="kategori in kategoris"
+            :key="kategori"
+            :label="projectKategoriLabel(kategori)"
             class="accent-text"
-            :style="{ '--accent': kategoriColors[project.kategori] || '#6366f1' }"
+            :style="{ '--accent': kategoriColors[kategori] || '#6366f1' }"
             variant="outline"
           />
           <UBadge
@@ -79,7 +87,7 @@ const kategoriColors: Record<string, string> = {
             :key="shot"
             :href="shot"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             class="rounded-xl overflow-hidden border border-default/50 shadow-sm hover:shadow-md transition-shadow"
           >
             <img :src="shot" :alt="`Screenshot ${project.nama}`" class="w-full h-48 object-cover" />
@@ -111,7 +119,7 @@ const kategoriColors: Record<string, string> = {
       <UCard class="mb-8">
         <h3 class="flex items-center gap-2 text-base font-semibold mb-4">
           <UIcon name="i-lucide-layers" class="text-primary" />
-          Teknologi
+          Tech Stack
         </h3>
         <div class="flex flex-wrap gap-2">
           <UBadge
@@ -131,16 +139,13 @@ const kategoriColors: Record<string, string> = {
           Tim Pengembang
         </h3>
         <div class="flex flex-wrap gap-3">
-          <div
+          <span
             v-for="name in project.anggota"
             :key="name"
-            class="flex items-center gap-2 bg-elevated/50 rounded-lg px-3 py-2"
+            class="flex items-center gap-2 bg-elevated/50 rounded-lg px-3 py-2 text-sm font-medium"
           >
-            <div class="w-8 h-8 rounded-full bg-elevated border border-default flex items-center justify-center text-xs font-bold text-default">
-              {{ name.split(' ').map((n: string) => n[0]).join('').substring(0, 2) }}
-            </div>
-            <span class="text-sm font-medium">{{ name }}</span>
-          </div>
+            {{ name }}
+          </span>
         </div>
       </UCard>
 
@@ -151,6 +156,7 @@ const kategoriColors: Record<string, string> = {
           v-if="project.website_url"
           :to="project.website_url"
           target="_blank"
+          rel="noopener noreferrer"
           label="Website"
           icon="i-lucide-globe"
           variant="outline"
@@ -159,6 +165,7 @@ const kategoriColors: Record<string, string> = {
           v-if="project.demo_url && !isVideoUrl(project.demo_url)"
           :to="project.demo_url"
           target="_blank"
+          rel="noopener noreferrer"
           label="Live Demo"
           icon="i-lucide-external-link"
         />
@@ -166,6 +173,7 @@ const kategoriColors: Record<string, string> = {
           v-if="project.repo_url"
           :to="project.repo_url"
           target="_blank"
+          rel="noopener noreferrer"
           :label="project.repo_url.includes('github.com') ? 'Source Code' : 'Link Karya'"
           :icon="project.repo_url.includes('github.com') ? 'i-simple-icons-github' : 'i-lucide-link'"
           variant="outline"

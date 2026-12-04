@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventListener } from '@vueuse/core'
 import { useSeoMeta } from '#app'
@@ -13,6 +13,7 @@ import {
   saveBlob,
   zipPhotos
 } from '~/composables/useGalleryUpload'
+import { thumbSrcSet } from '~/utils/image'
 // Fase 3: Detail Album + Lightbox
 const route = useRoute()
 const albumId = route.params.id as string
@@ -29,15 +30,41 @@ useSeoMeta({
 
 const lightboxOpen = ref(false)
 const lightboxIndex = ref(0)
+const lightboxRef = ref<HTMLElement | null>(null)
+const lastFocusedElement = ref<HTMLElement | null>(null)
+let previousBodyOverflow = ''
 
 function openLightbox(index: number) {
   lightboxIndex.value = index
+  if (import.meta.client) lastFocusedElement.value = document.activeElement as HTMLElement | null
   lightboxOpen.value = true
+  void nextTick(() => {
+    lightboxRef.value?.querySelector<HTMLElement>('[data-lightbox-close]')?.focus()
+  })
 }
 
 function closeLightbox() {
   lightboxOpen.value = false
+  void nextTick(() => lastFocusedElement.value?.focus())
 }
+
+function focusableInLightbox(): HTMLElement[] {
+  if (!lightboxRef.value) return []
+  return Array.from(lightboxRef.value.querySelectorAll<HTMLElement>(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(el => !el.hasAttribute('aria-hidden'))
+}
+
+// Kunci scroll body + kunci fokus di dalam dialog; kembalikan fokus setelah tutup.
+watch(lightboxOpen, (open) => {
+  if (!import.meta.client) return
+  if (open) {
+    previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.overflow = previousBodyOverflow
+  }
+})
 
 function nextPhoto() {
   if (album.value?.photos && lightboxIndex.value < album.value.photos.length - 1) {
@@ -133,7 +160,7 @@ function handleTouchCancel() {
   }
 }
 
-function handlePhotoClick(absoluteIndex: number, photo: any) {
+function handlePhotoClick(absoluteIndex: number, _photo: any) {
   // If long press was triggered, don't open lightbox
   if (longPressTriggered.value) {
     longPressTriggered.value = false
@@ -269,6 +296,23 @@ if (import.meta.client) {
     if (e.key === 'ArrowRight') nextPhoto()
     if (e.key === 'ArrowLeft') prevPhoto()
     if (e.key === 'Escape') closeLightbox()
+    if (e.key === 'Tab') {
+      const focusable = focusableInLightbox()
+      if (!focusable.length) {
+        e.preventDefault()
+        return
+      }
+      const first = focusable[0]!
+      const last = focusable[focusable.length - 1]!
+      const active = document.activeElement as HTMLElement | null
+      if (e.shiftKey && (active === first || !lightboxRef.value?.contains(active))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !lightboxRef.value?.contains(active))) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
   })
 }
 </script>
@@ -405,7 +449,18 @@ if (import.meta.client) {
           <Plate ratio="h-full w-full">
             <div v-if="photo.url" class="w-full h-full">
               <video v-if="isVideoUrl(photo.url)" :src="photo.url" class="w-full h-full object-cover" preload="metadata" muted />
-              <img v-else :src="photo.url" :alt="photo.caption || `Foto ${index + 1}`" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" />
+              <img
+                v-else
+                :src="photo.thumb_url || photo.url"
+                :srcset="thumbSrcSet(photo.thumb_url)"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px"
+                :alt="photo.caption || `Foto ${index + 1}`"
+                class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                loading="lazy"
+                decoding="async"
+                width="400"
+                height="400"
+              />
             </div>
             <div v-else class="w-full h-full flex items-center justify-center">
               <UIcon name="i-lucide-image" class="text-2xl text-muted" />
@@ -419,7 +474,7 @@ if (import.meta.client) {
         <button
           v-else
           class="w-full h-full cursor-pointer select-none"
-          :disabled="photo.url && isVideoUrl(photo.url)"
+          :disabled="!!photo.url && isVideoUrl(photo.url)"
           @click="photo.url && !isVideoUrl(photo.url) && togglePhotoSelection((photoPage - 1) * photosPerPage + index)"
         >
           <Plate ratio="h-full w-full">
@@ -427,10 +482,16 @@ if (import.meta.client) {
               <video v-if="isVideoUrl(photo.url)" :src="photo.url" class="w-full h-full object-cover opacity-50" preload="metadata" muted />
               <img
                 v-else
-                :src="photo.url"
+                :src="photo.thumb_url || photo.url"
+                :srcset="thumbSrcSet(photo.thumb_url)"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px"
                 :alt="photo.caption || `Foto ${index + 1}`"
                 class="w-full h-full object-cover transition-all"
                 :class="isPhotoSelected((photoPage - 1) * photosPerPage + index) ? 'opacity-80' : 'opacity-100'"
+                loading="lazy"
+                decoding="async"
+                width="400"
+                height="400"
               />
             </div>
             <div v-else class="w-full h-full flex items-center justify-center">
@@ -476,10 +537,15 @@ if (import.meta.client) {
     <Teleport to="body">
       <div
         v-if="lightboxOpen && album?.photos?.length"
+        ref="lightboxRef"
         class="lightbox-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Foto album"
         @click.self="closeLightbox"
       >
         <button
+          data-lightbox-close
           class="absolute top-4 right-4 z-10 text-white/70 hover:text-white p-2"
           aria-label="Tutup"
           @click="closeLightbox"
@@ -500,6 +566,7 @@ if (import.meta.client) {
         <button
           v-if="lightboxIndex > 0"
           class="absolute left-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2"
+          aria-label="Foto sebelumnya"
           @click="prevPhoto"
         >
           <UIcon name="i-lucide-chevron-left" class="text-3xl" />
@@ -508,6 +575,7 @@ if (import.meta.client) {
         <button
           v-if="album.photos && lightboxIndex < album.photos.length - 1"
           class="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 hover:text-white p-2"
+          aria-label="Foto berikutnya"
           @click="nextPhoto"
         >
           <UIcon name="i-lucide-chevron-right" class="text-3xl" />

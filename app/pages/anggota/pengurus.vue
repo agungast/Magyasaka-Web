@@ -59,6 +59,10 @@ const jabatanColor: Record<string, string> = {
               :src="officers[0].member.foto_url"
               :alt="officers[0].member?.nama || officers[0].jabatan"
               class="w-20 h-20 rounded-full object-cover border-2 border-default/40 mb-3"
+              loading="lazy"
+              decoding="async"
+              width="80"
+              height="80"
             />
             <div
               v-else
@@ -94,6 +98,10 @@ const jabatanColor: Record<string, string> = {
               :src="officer.member.foto_url"
               :alt="officer.member?.nama || officer.jabatan"
               class="w-16 h-16 rounded-full object-cover border-2 border-default/40 mb-3"
+              loading="lazy"
+              decoding="async"
+              width="64"
+              height="64"
             />
             <div
               v-else
@@ -106,7 +114,7 @@ const jabatanColor: Record<string, string> = {
             <h2 class="font-semibold text-sm">{{ officer.member?.nama || '-' }}</h2>
             <p class="text-xs text-muted">{{ officer.jabatan }}</p>
             <p v-if="officer.mata_kuliah" class="text-xs text-muted mt-0.5 inline-flex items-center gap-1">
-              <UIcon name="i-lucide-book-open" class="text-[11px]" />
+              <UIcon name="i-lucide-book-open" class="text-xs" />
               PJ {{ officer.mata_kuliah }}
             </p>
             <p class="text-xs text-muted mt-1">NIM: {{ officer.member?.nim || '-' }}</p>

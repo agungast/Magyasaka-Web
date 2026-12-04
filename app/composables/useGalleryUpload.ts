@@ -3,6 +3,8 @@
 // Supabase Storage. Dipakai bersama oleh galeri dan proyek. Kompresi gambar
 // memakai createImageBitmap + canvas; HEIC dikonversi dulu via heic2any.
 
+import { thumb800PathFor, thumbPathFor } from '../utils/image'
+
 const BUCKET = 'gallery'
 
 // HEIC/HEIF tidak bisa didecode browser (selain Safari), jadi dideteksi lewat
@@ -220,6 +222,37 @@ export async function compressImage(file: File, maxDim = 1920, quality = 0.8): P
   }
 }
 
+// Buat thumbnail WebP (~400/800 px) dari gambar. Bukan untuk video.
+// Mengembalikan null bila gambar tidak bisa didecode di browser ini.
+export async function makeThumbnail(source: Blob, maxDim = 400, quality = 0.7): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null
+  try {
+    const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' })
+    try {
+      let width = bitmap.width
+      let height = bitmap.height
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height)
+        width = Math.round(width * ratio)
+        height = Math.round(height * ratio)
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, width)
+      canvas.height = Math.max(1, height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      return await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(b => resolve(b), 'image/webp', quality)
+      })
+    } finally {
+      bitmap.close?.()
+    }
+  } catch {
+    return null
+  }
+}
+
 // Kompres video ke MP4 (H.264/AAC) dengan ffmpeg.wasm. Core single-thread
 // diunduh on-demand dari CDN (tanpa perlu COOP/COEP). Sisi terpanjang dibatasi
 // maxDim supaya file ringan tanpa upscale / distorsi.
@@ -240,7 +273,7 @@ async function loadFFmpeg() {
       } catch (err) {
         // Reset promise agar bisa retry
         ffmpegPromise = null
-        throw new Error('Gagal memuat kompresor video. Periksa koneksi internet.')
+        throw new Error('Gagal memuat kompresor video. Periksa koneksi internet.', { cause: err })
       }
     })()
   }
@@ -331,6 +364,8 @@ export interface UploadItem {
   progress: number
   error?: string
   url?: string
+  /** Thumbnail 400px WebP di storage; null untuk video / jika gagal. */
+  thumbUrl?: string | null
   compressionSkipped?: boolean
   skipReason?: string
   fileHash?: string
@@ -362,8 +397,9 @@ export function useGalleryUpload() {
       let blob: Blob = item.file
       let ext = 'bin'
       let contentType: string | undefined
+      const isImage = isImageFile(item.file)
 
-      if (isImageFile(item.file)) {
+      if (isImage) {
         item.status = 'compressing'
         blob = await compressImage(item.file)
         ext = 'webp'
@@ -403,7 +439,7 @@ export function useGalleryUpload() {
             
             // Jika hasil kompresi masih >50MB setelah berhasil, tolak
             if (errMsg.includes('masih')) {
-              throw new Error('Video terlalu besar setelah kompresi. Gunakan aplikasi eksternal untuk kompres lebih lanjut.')
+              throw new Error('Video terlalu besar setelah kompresi. Gunakan aplikasi eksternal untuk kompres lebih lanjut.', { cause: compressionError })
             }
             
             // Untuk video <50MB yang gagal kompresi (ffmpeg error/timeout),
@@ -432,13 +468,35 @@ export function useGalleryUpload() {
         item.fileHash = undefined
       }
 
-      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+      const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const path = `${folder}/${stamp}.${ext}`
       item.status = 'uploading'
       const { error } = await client.storage.from(BUCKET).upload(path, blob, {
         contentType,
         upsert: false
       })
       if (error) throw error
+
+      // Thumbnail hanya untuk gambar; video tidak diproses sebagai gambar.
+      item.thumbUrl = null
+      if (isImage) {
+        const [thumb, large] = await Promise.all([
+          makeThumbnail(blob, 400, 0.7),
+          makeThumbnail(blob, 800, 0.72)
+        ])
+        if (thumb) {
+          const thumbPath = `${folder}/${stamp}-thumb.webp`
+          const thumbErr = await client.storage.from(BUCKET).upload(thumbPath, thumb, { contentType: 'image/webp', upsert: false })
+          if (!thumbErr.error) {
+            item.thumbUrl = client.storage.from(BUCKET).getPublicUrl(thumbPath).data.publicUrl
+          }
+        }
+        if (large) {
+          const largePath = `${folder}/${stamp}-thumb-800.webp`
+          // Best-effort: 800px hanya untuk srcset; kalau gagal, 400px tetap dipakai.
+          await client.storage.from(BUCKET).upload(largePath, large, { contentType: 'image/webp', upsert: false }).catch(() => {})
+        }
+      }
 
       const { data } = client.storage.from(BUCKET).getPublicUrl(path)
       item.url = data.publicUrl
@@ -458,8 +516,14 @@ export function useGalleryUpload() {
       const marker = `/${BUCKET}/`
       const idx = publicUrl.indexOf(marker)
       if (idx === -1) return
-      const path = publicUrl.slice(idx + marker.length)
-      await client.storage.from(BUCKET).remove([path])
+      const clean = publicUrl.split('?')[0]!.split('#')[0]!
+      const path = clean.slice(idx + marker.length)
+      const paths = [path]
+      // Hapus juga thumbnail 400/800 yang dibuat pipeline; missing = best-effort.
+      if (!isVideoUrl(clean)) {
+        paths.push(thumbPathFor(path), thumb800PathFor(path))
+      }
+      await client.storage.from(BUCKET).remove(paths)
     } catch {
       /* ignore */
     }
