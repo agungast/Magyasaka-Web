@@ -1,5 +1,6 @@
 <script setup lang="ts">
 
+import { useMediaQuery } from '@vueuse/core'
 import { useGalleryUpload, isMediaFile, isImageFile, isVideoFile, isVideoUrl, estimateCompressionTime, MAX_VIDEO_SIZE_MB, MAX_COMPRESSED_VIDEO_MB, validateFileSize, hashFile, type UploadItem } from '~/composables/useGalleryUpload'
 
 useSeoMeta({ title: 'Kelola Galeri - Admin Magyasaka' })
@@ -304,6 +305,10 @@ async function openPhotos(a: any) {
 const PHOTO_PREVIEW_LIMIT = 7
 // Saat "Lihat semua", media dirender per halaman agar tidak membuka semua foto/video sekaligus (bikin lag).
 const PHOTO_PAGE_SIZE = 16
+// Mobile: 3 nomor halaman (bukan 1 seperti galeri publik) supaya navigasi tetap informatif;
+// desktop tetap 5. Arrow & double arrow selalu tampil karena showControls default aktif.
+const isDesktop = useMediaQuery('(min-width: 768px)')
+const albumPaginationSiblingCount = computed(() => (isDesktop.value ? 2 : 1))
 const expandedAlbums = ref<string[]>([])
 const albumPages = ref<Record<string, number>>({})
 
@@ -836,6 +841,7 @@ if (import.meta.client) {
             :page="albumPage(album)"
             :total="album.photos.length"
             :items-per-page="PHOTO_PAGE_SIZE"
+            :sibling-count="albumPaginationSiblingCount"
             size="sm"
             @update:page="setAlbumPage(album, $event)"
           />

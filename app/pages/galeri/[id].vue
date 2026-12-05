@@ -210,10 +210,10 @@ const canDownloadCurrent = computed(() =>
 const photoPage = ref(1)
 const photosPerPage = 24
 
-// Mobile: 1 nomor halaman + semua tombol panah & double arrow agar pagination selalu satu baris;
+// Mobile: 3 nomor halaman (jangan hanya 1) dengan semua tombol panah & double arrow tetap satu baris;
 // desktop tetap 5 nomor halaman.
 const isDesktop = useMediaQuery('(min-width: 768px)')
-const photoPaginationSiblingCount = computed(() => (isDesktop.value ? 2 : 0))
+const photoPaginationSiblingCount = computed(() => (isDesktop.value ? 2 : 1))
 const photoCount = computed(() => album.value?.photos?.length || 0)
 const pagedPhotos = computed(() => {
   const start = (photoPage.value - 1) * photosPerPage
