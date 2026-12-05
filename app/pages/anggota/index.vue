@@ -71,6 +71,7 @@ const totalMembers = computed(() => members.value?.length || 0)
           color="neutral"
           variant="outline"
           size="sm"
+          class="justify-center"
           @click="sortDirection = sortDirection === 'asc' ? 'desc' : 'asc'"
         />
       </div>

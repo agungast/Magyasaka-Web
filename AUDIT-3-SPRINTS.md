@@ -274,50 +274,49 @@ Dokumen ini memecah temuan `AUDIT-3.md` menjadi 6 sprint yang bisa dikerjakan, d
 
 ## Sprint 5 — Keramahan Mobile
 
-> **Status:** ⬜ Belum dimulai. **Prioritas:** P1. **Estimasi:** 2–3 hari.
+> **Status:** ✅ Kode + interaksi terverifikasi headless Chrome (touch emulation). Perangkat iOS/Android nyata belum diuji. **Prioritas:** P1. **Estimasi:** 2–3 hari.
 
 **Tujuan:** interaksi sentuh terasa wajar: tidak ada keyboard yang muncul tiba-tiba, target tidak terlalu kecil, dan galeri bisa digeser.
 
 ### Task
 
-- [ ] **S5-01 — Tap target** *(1 hari)*
-  - Tombol header (cari/tema/menu) minimal 40×40 px, ideal 44×44.
-  - Chip semester dan filter minimal 36–40 px.
-  - Pagination minimal 36–40 px.
-  - Jangan memperbesar ikon; tambahkan padding atau `min-h`/`min-w`.
-  - Cek ulang di 320 px agar tidak mendorong layout.
-- [ ] **S5-02 — Autofocus pencarian** *(0,5 hari)*
-  - Hapus `autofocus` statis di `app/app.vue`.
-  - Fokuskan input hanya jika `matchMedia('(pointer: fine)').matches` (desktop).
-  - Di ponsel, keyboard tidak boleh langsung terbuka saat modal dibuka.
-- [ ] **S5-03 — Swipe lightbox** *(0,5 hari)*
-  - Tambah `touchstart`/`touchend` dengan threshold horizontal (mis. 50 px).
-  - Swipe kiri → foto berikutnya; swipe kanan → sebelumnya.
-  - Jangan bentrok dengan pinch-zoom atau tap tombol.
-- [ ] **S5-04 — iOS input zoom** *(0,5 hari)*
-  - Pastikan input filter admin yang memakai `size="sm"` menjadi 16 px saat difokuskan di mobile, atau naikkan ke `size="md"`.
-  - Cek input pencarian, login, dan form admin.
-- [ ] **S5-05 — Uji interaksi mobile** *(0,5 hari)*
-  - Tap target, keyboard, swipe, long-press pilih foto, unduh ZIP.
-  - Uji di Chrome Android emulation dan Safari iOS (atau perangkat nyata).
+- [x] **S5-01 — Tap target** *(1 hari)*
+  - Tombol header (cari/tema/menu) 40×40 px; logo 40 px; tidak memperbesar ikon.
+  - Chip semester dan tombol filter ikut aturan 40 px; pagination `data-slot="list"` 40×40.
+  - Diukur di 375 px: header 32→40, pagination 32→40.
+  - Tidak ada overflow baru di 320/390 px.
+- [x] **S5-02 — Autofocus pencarian** *(0,5 hari)*
+  - `autofocus` statis dihapus; `ref` input + `watch(isSearchOpen)`.
+  - Desktop (`pointer: fine`) tetap fokus input; mobile fokus ke wadah dialog (`onOpenAutoFocus`).
+  - Diuji: pointer coarse → `activeElement=DIV`, input tidak fokus; pointer fine → input fokus.
+- [x] **S5-03 — Swipe lightbox** *(0,5 hari)*
+  - `touchstart`/`touchend` dengan threshold 50 px; kiri → berikutnya, kanan → sebelumnya.
+  - Abaikan multi-touch (pinch) dan gesture vertikal.
+  - Diuji: indeks 1→2 saat swipe kiri, 2→1 saat swipe kanan.
+- [x] **S5-04 — iOS input zoom** *(0,5 hari)*
+  - `@media (max-width: 767px)` memaksa `input/select/textarea` 16 px.
+  - Input filter admin `size="sm"` ikut menjadi 16 px; form utama sudah 16 px.
+  - Diukur di `/tugas`: input 16 px.
+- [x] **S5-05 — Uji interaksi mobile** *(0,5 hari)*
+  - Headless Chrome touch emulation 375 px: tap target, keyboard, swipe, long-press, tombol “Pilih foto”.
+  - Hasil: swipe ✓, long-press seleksi ✓, tombol “Pilih foto” ✓.
+  - Unduh ZIP dan Safari iOS belum diuji di perangkat nyata.
 
 ### File yang disentuh
 
 - `app/app.vue`
-- `app/pages/jadwal/index.vue`
 - `app/pages/galeri/[id].vue`
-- `app/pages/admin/**/index.vue` (input filter)
-- `app/assets/css/main.css` (jika perlu utilitas tap target)
+- `app/assets/css/main.css` (tap target, iOS 16 px, reduced motion)
 
 ### Acceptance criteria
 
-- [ ] Semua tombol utama minimal 40×40 px di mobile.
-- [ ] Modal pencarian tidak membuka keyboard otomatis di ponsel.
-- [ ] Lightbox bisa digeser kiri/kanan.
-- [ ] Input tidak memicu zoom otomatis di iOS.
-- [ ] Long-press dan tombol “Pilih foto” tetap berfungsi.
-- [ ] Tidak ada regresi layout di 320/390 px.
-- [ ] Gate lint/typecheck/test/build lolos.
+- [x] Semua tombol utama minimal 40×40 px di mobile.
+- [x] Modal pencarian tidak membuka keyboard otomatis di ponsel.
+- [x] Lightbox bisa digeser kiri/kanan.
+- [x] Input tidak memicu zoom otomatis di iOS (CSS 16 px; verifikasi perangkat nyata belum).
+- [x] Long-press dan tombol “Pilih foto” tetap berfungsi.
+- [x] Tidak ada regresi layout di 320/390 px (9 halaman, 0 overflow).
+- [x] Gate lint/typecheck/test/build lolos.
 
 ---
 

@@ -118,9 +118,9 @@ Diuji pada **320, 360, 390, 768, 1024, dan 1440 px**. Sprint 3 menambahkan scree
 | # | Severity | Temuan | Bukti | Rekomendasi |
 |---|---|---|---|---|
 | 1 | **Sedang** | Teks 11–12 px sangat banyak. | Home 43 elemen, tugas 86, proyek 118, anggota 71, galeri 25 (di bawah 12 px). | Naikkan minimum ke 12–13 px untuk meta/badge; 11 px hanya untuk label yang benar-benar sekunder. |
-| 2 | **Sedang** | Target sentuh ikon header, chip, dan pagination 28–32 px. | Metrics: tombol Cari/tema/menu 32×32; chip semester 28 px; pagination 32×32. | Naikkan ke 40–44 px (atau padding transparan) tanpa harus memperbesar ikon. |
-| 3 | **Sedang** | Modal pencarian memakai `autofocus`, jadi keyboard langsung terbuka di ponsel dan menutupi saran. | `app/app.vue:216`. | Hapus `autofocus` di mobile; fokuskan hanya di desktop (`matchMedia('(pointer:fine)')`). |
-| 4 | **S4 sebagian** | Lightbox bukan dialog aksesibel: tidak ada `role="dialog"`, `aria-modal`, focus trap, atau scroll lock; tombol prev/next tanpa `aria-label`. Tidak ada swipe di mobile. | `app/pages/galeri/[id].vue:475-541`. | Tambah `role="dialog"` + `aria-modal="true"` + label, trap fokus, kunci scroll body; tambah gesture swipe kiri/kanan. |
+| 2 | **Ditutup S5** | Target sentuh ikon header, chip, dan pagination 28–32 px. | Metrics: tombol Cari/tema/menu 32×32; chip semester 28 px; pagination 32×32. | Naikkan ke 40–44 px (atau padding transparan) tanpa harus memperbesar ikon. |
+| 3 | **Ditutup S5** | Modal pencarian memakai `autofocus`, jadi keyboard langsung terbuka di ponsel dan menutupi saran. | `app/app.vue:216`. | Hapus `autofocus` di mobile; fokuskan hanya di desktop (`matchMedia('(pointer:fine)')`). |
+| 4 | **Ditutup S4–S5** | Lightbox bukan dialog aksesibel: tidak ada `role="dialog"`, `aria-modal`, focus trap, atau scroll lock; tombol prev/next tanpa `aria-label`. Tidak ada swipe di mobile. | `app/pages/galeri/[id].vue:475-541`. | Tambah `role="dialog"` + `aria-modal="true"` + label, trap fokus, kunci scroll body; tambah gesture swipe kiri/kanan. |
 | 5 | **Ditutup S4** | `theme-color` selalu `#05080c` (gelap), termasuk saat tema light. | `nuxt.config.ts` head meta. | Ganti dinamis mengikuti tema (light: `#fbfcfe`, dark: `#05080c`). |
 | 6 | **Ditutup S4** | `prefers-reduced-motion` belum mencakup page transition dan zoom lightbox. | `main.css`. | Tambahkan `@media (prefers-reduced-motion: reduce)` untuk transisi halaman dan lightbox. |
 | 7 | **Info** | Tidak ada `og:image`; preview share sosial kosong. | Head HTML hanya `og:title`/`og:description`. | Tambah `og:image` 1200×630 kalau link sering dibagikan. |
@@ -140,11 +140,11 @@ Ringkasan dari pengujian 320/390 px:
 
 **Perlu diperbaiki (gabungan dari atas):**
 
-1. Target sentuh 28–32 px dan teks 11–12 px.
-2. Pencarian langsung membuka keyboard.
-3. Lightbox tanpa swipe, tanpa focus trap, dan panah tanpa label.
-4. Tiga tabel admin hanya scroll horizontal. (Ditutup Sprint 3.)
-5. Filter admin memakai `size="sm"` (14 px) — berpotensi memicu zoom iOS saat difokuskan; form utama sudah 16 px.
+1. ~~Target sentuh 28–32 px dan teks 11–12 px.~~ Ditutup Sprint 4–5: teks ≥12 px, tap target 40 px.
+2. ~~Pencarian langsung membuka keyboard.~~ Ditutup Sprint 5: fokus input hanya di desktop.
+3. ~~Lightbox tanpa swipe, tanpa focus trap, dan panah tanpa label.~~ Ditutup Sprint 4–5.
+4. ~~Tiga tabel admin hanya scroll horizontal.~~ Ditutup Sprint 3.
+5. ~~Filter admin memakai `size="sm"` (14 px) — berpotensi memicu zoom iOS.~~ Ditutup Sprint 5: input 16 px di mobile.
 
 ---
 

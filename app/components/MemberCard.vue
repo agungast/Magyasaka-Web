@@ -9,6 +9,7 @@ interface Member {
   status?: string | null
   foto_url?: string | null
   jurusan?: string | null
+  program_studi?: string | null
 }
 
 const props = defineProps<{ member: Member }>()
@@ -23,6 +24,9 @@ const initials = computed(() =>
     .substring(0, 2)
     .toUpperCase()
 )
+
+// --- Detail anggota ---
+const detailOpen = ref(false)
 
 // --- Copy email ke clipboard ---
 const copied = ref(false)
@@ -43,10 +47,19 @@ async function copyEmail() {
 
 const isActive = computed(() => (props.member.status || 'aktif').toLowerCase() === 'aktif')
 const statusLabel = computed(() => (props.member.status || 'aktif').toLowerCase())
+
+// Jurusan = Teknik Elektro. "Teknik Rekayasa Komputer" tidak ada; nilai itu
+// sebenarnya Program Studi, bukan Jurusan, jadi jangan tampilkan sebagai jurusan.
+const jurusanLabel = computed(() => {
+  const v = (props.member.jurusan || '').trim()
+  if (!v || /rekayasa komputer/i.test(v)) return 'Teknik Elektro'
+  return v
+})
+const programStudiLabel = computed(() => (props.member.program_studi || '').trim() || 'Teknologi Rekayasa Komputer')
 </script>
 
 <template>
-  <UCard class="card-hover">
+  <UCard class="card-hover cursor-pointer" @click="detailOpen = true">
     <!-- Body: avatar + nama + NIM -->
     <div class="flex items-center gap-3">
       <!-- Avatar: foto bila ada, fallback inisial dengan gradasi slate -->
@@ -84,7 +97,7 @@ const statusLabel = computed(() => (props.member.status || 'aktif').toLowerCase(
         :color="copied ? 'success' : 'neutral'"
         :variant="copied ? 'soft' : 'ghost'"
         size="sm"
-        @click="copyEmail"
+        @click.stop="copyEmail"
       />
       <span v-else class="text-xs text-muted/60">Email tidak tersedia</span>
 
@@ -106,4 +119,81 @@ const statusLabel = computed(() => (props.member.status || 'aktif').toLowerCase(
       />
     </div>
   </UCard>
+
+  <UModal v-model:open="detailOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-4 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon name="i-lucide-user" class="text-xl" />
+              </div>
+              <div class="min-w-0">
+                <h3 class="font-bold text-lg text-default leading-snug wrap-break-words">{{ member.nama }}</h3>
+                <p class="text-xs text-muted">Detail anggota kelas</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" aria-label="Tutup" @click="detailOpen = false" />
+          </div>
+
+          <!-- Body -->
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <img
+                v-if="member.foto_url"
+                :src="member.foto_url"
+                :alt="member.nama"
+                class="w-16 h-16 rounded-full object-cover border-2 border-default/50"
+              >
+              <div v-else class="w-16 h-16 rounded-full flex items-center justify-center font-display font-bold text-base text-white bg-linear-to-br from-slate-500 to-slate-700 border-2 border-default/50">
+                {{ initials }}
+              </div>
+              <div class="min-w-0">
+                <p class="font-semibold text-default wrap-break-words">{{ member.nama }}</p>
+                <p class="font-mono tracking-wide text-xs text-muted mt-0.5">{{ member.nim || '-' }}</p>
+              </div>
+            </div>
+
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+              <div>
+                <dt class="text-xs text-muted">Nama</dt>
+                <dd class="text-default font-medium wrap-break-words">{{ member.nama || '-' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">NIM</dt>
+                <dd class="text-default font-medium font-mono">{{ member.nim || '-' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Email</dt>
+                <dd class="text-default font-medium wrap-break-words">{{ member.email || '-' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Jurusan</dt>
+                <dd class="text-default font-medium wrap-break-words">{{ jurusanLabel }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Program Studi</dt>
+                <dd class="text-default font-medium wrap-break-words">{{ programStudiLabel }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Status</dt>
+                <dd class="text-default font-medium">
+                  <span v-if="isActive" class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium accent" :style="{ '--accent': 'var(--ui-color-success-500)' }">
+                    <span class="inline-flex rounded-full h-1.5 w-1.5" :style="{ backgroundColor: 'var(--ui-color-success-500)' }" />
+                    Aktif
+                  </span>
+                  <UBadge v-else :label="statusLabel" color="warning" variant="subtle" size="xs" />
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Footer -->
+          <div class="flex items-center justify-end pt-4 border-t border-default/30">
+            <UButton variant="outline" color="neutral" label="Tutup" size="md" class="rounded-xl px-4" @click="detailOpen = false" />
+          </div>
+        </div>
+      </template>
+  </UModal>
 </template>

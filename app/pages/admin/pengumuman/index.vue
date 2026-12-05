@@ -1,5 +1,10 @@
 <script setup lang="ts">
 
+import { computed, ref, watch } from 'vue'
+import { useSeoMeta, useAsyncData, useSupabaseClient, useToast } from '#imports'
+import { usePagination } from '~/composables/usePagination'
+import { formatDateTime } from '~/utils/date'
+
 useSeoMeta({ title: 'Kelola Pengumuman - Admin Magyasaka' })
 
 const client = useSupabaseClient()
@@ -90,6 +95,8 @@ function clearSelection() {
 const toast = useToast()
 
 const PINNED_LIMIT = 3
+const detailOpen = ref(false)
+const detailItem = ref<any>(null)
 const modalOpen = ref(false)
 const editing = ref<any>(null)
 const form = ref({ judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' })
@@ -110,6 +117,11 @@ function openCreate() {
   form.value = { judul: '', konten: '', kategori: 'umum', is_pinned: false, penulis: '' }
   clearErrors()
   modalOpen.value = true
+}
+
+function openDetail(a: any) {
+  detailItem.value = a
+  detailOpen.value = true
 }
 
 function openEdit(a: any) {
@@ -268,6 +280,7 @@ async function executeDelete() {
           </div>
         </div>
         <div class="flex items-center justify-end gap-1 pt-3 mt-3 border-t border-default/50">
+          <UButton size="xs" variant="ghost" icon="i-lucide-info" aria-label="Detail" @click="openDetail(a)" />
           <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(a)" />
           <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(a)" />
         </div>
@@ -316,6 +329,7 @@ async function executeDelete() {
               <td class="py-2 pr-4 capitalize truncate">{{ a.kategori }}</td>
               <td class="py-2">{{ a.is_pinned ? 'Ya' : 'Tidak' }}</td>
               <td class="py-2 text-right">
+                <UButton size="xs" variant="ghost" icon="i-lucide-info" aria-label="Detail" @click="openDetail(a)" />
                 <UButton size="xs" variant="ghost" icon="i-lucide-edit" @click="openEdit(a)" />
                 <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" @click="confirmDelete(a)" />
               </td>
@@ -336,6 +350,58 @@ async function executeDelete() {
       :total="total"
       :page-size-options="[10, 20, 50, 100]"
     />
+
+    <UModal v-model:open="detailOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-4 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon name="i-lucide-megaphone" class="text-xl" />
+              </div>
+              <div>
+                <h3 class="font-bold text-lg text-default leading-snug">Detail Pengumuman</h3>
+                <p class="text-xs text-muted">Informasi lengkap pengumuman</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" aria-label="Tutup" @click="detailOpen = false" />
+          </div>
+
+          <!-- Body -->
+          <div class="space-y-4">
+            <div>
+              <h4 class="font-bold text-lg text-default leading-snug wrap-break-words">{{ detailItem?.judul }}</h4>
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                <UBadge :label="detailItem?.kategori || 'umum'" variant="outline" size="xs" class="capitalize" />
+                <UBadge :label="detailItem?.is_pinned ? 'Pinned' : 'Tidak pinned'" :color="detailItem?.is_pinned ? 'warning' : 'neutral'" variant="subtle" size="xs" />
+              </div>
+            </div>
+
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+              <div>
+                <dt class="text-xs text-muted">Penulis / sumber</dt>
+                <dd class="text-default font-medium wrap-break-words">{{ detailItem?.penulis || '-' }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Ditambahkan</dt>
+                <dd class="text-default font-medium">{{ formatDateTime(detailItem?.created_at) }}</dd>
+              </div>
+            </dl>
+
+            <div>
+              <p class="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">Isi Pengumuman</p>
+              <p class="text-sm text-default whitespace-pre-wrap wrap-break-words">{{ detailItem?.konten || 'Belum ada isi pengumuman.' }}</p>
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="flex items-center justify-end pt-4 border-t border-default/30">
+            <UButton variant="outline" color="neutral" label="Tutup" size="md" class="rounded-xl px-4" @click="detailOpen = false" />
+          </div>
+        </div>
+      </template>
+    </UModal>
 
     <UModal v-model:open="modalOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
       <template #content>

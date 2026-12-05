@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 useSeoMeta({ title: 'Kelola Pengurus - Admin Magyasaka' })
 
@@ -293,24 +293,18 @@ const memberOpts = computed(() => members.value?.map(m => ({
       <!-- Mobile: kartu per pengurus -->
       <div class="space-y-3 md:hidden">
         <div v-for="o in filteredOfficers" :key="o.id" class="rounded-lg border border-default p-3" :class="isSelected(o.id) ? 'bg-primary/5' : ''">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex min-w-0 items-start gap-2">
-              <UCheckbox
-                class="mt-0.5"
-                :model-value="isSelected(o.id)"
-                :aria-label="`Pilih pengurus ${o.member?.nama || ''}`"
-                @update:model-value="toggleSelected(o.id)"
-              />
-              <div class="min-w-0">
-                <p class="font-medium wrap-break-words">{{ o.member?.nama }}</p>
-                <p class="text-xs text-muted wrap-break-words">
-                  {{ o.jabatan }}<span v-if="o.mata_kuliah"> · {{ o.mata_kuliah }}</span>
-                </p>
-              </div>
-            </div>
-            <div class="flex shrink-0">
-              <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(o)" />
-              <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(o)" />
+          <div class="flex items-start gap-2">
+            <UCheckbox
+              class="mt-0.5"
+              :model-value="isSelected(o.id)"
+              :aria-label="`Pilih pengurus ${o.member?.nama || ''}`"
+              @update:model-value="toggleSelected(o.id)"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="font-medium wrap-break-words">{{ o.member?.nama }}</p>
+              <p class="text-xs text-muted wrap-break-words">
+                {{ o.jabatan }}<span v-if="o.mata_kuliah"> · {{ o.mata_kuliah }}</span>
+              </p>
             </div>
           </div>
           <dl class="mt-2 space-y-1 text-xs">
@@ -323,6 +317,10 @@ const memberOpts = computed(() => members.value?.map(m => ({
               <dd class="text-right wrap-break-words">{{ o.periode }}</dd>
             </div>
           </dl>
+          <div class="flex items-center justify-end gap-1 pt-2 mt-3 -mr-3 -mb-1 border-t border-default/50">
+            <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(o)" />
+            <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(o)" />
+          </div>
         </div>
         <p v-if="!filteredOfficers.length" class="py-6 text-center text-sm text-muted">
           {{ officers?.length ? 'Tidak ada pengurus yang cocok dengan filter atau pencarian.' : 'Belum ada pengurus.' }}

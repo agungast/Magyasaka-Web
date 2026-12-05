@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.members (
   email TEXT,
   no_telepon TEXT,
   foto_url TEXT,
-  jurusan TEXT DEFAULT 'Teknik Rekayasa Komputer',
+  jurusan TEXT DEFAULT 'Teknik Elektro',
   angkatan INTEGER DEFAULT 2023,
   status TEXT DEFAULT 'aktif' CHECK (status IN ('aktif', 'tidak aktif', 'cuti')),
   created_at TIMESTAMPTZ DEFAULT NOW(),

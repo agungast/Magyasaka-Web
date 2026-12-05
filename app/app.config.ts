@@ -16,6 +16,21 @@ export default defineAppConfig({
           }
         }
       }
+    },
+    pagination: {
+      slots: {
+        // Di ponsel tombol pagination berukuran 40px; first/prev + halaman + next/last
+        // bisa lebih lebar dari kartu album sehingga tombol ujung terpotong.
+        list: 'flex flex-wrap items-center justify-center gap-1',
+        // UButton tidak justify-center; tanpa ini isi tombol yang lebih lebar
+        // dari kontennya (nomor/ikon) menempel ke kiri.
+        item: 'justify-center',
+        first: 'justify-center',
+        prev: 'justify-center',
+        next: 'justify-center',
+        last: 'justify-center',
+        ellipsis: 'pointer-events-none justify-center'
+      }
     }
   }
 })

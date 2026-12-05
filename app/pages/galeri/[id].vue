@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { useSeoMeta } from '#app'
 import { useAlbum } from '~/composables/useData'
 import {
@@ -76,6 +76,36 @@ function prevPhoto() {
   if (lightboxIndex.value > 0) {
     lightboxIndex.value--
   }
+}
+
+// Swipe horizontal: kiri = berikutnya, kanan = sebelumnya. Abaikan pinch/scroll vertikal.
+let swipeStartX: number | null = null
+let swipeStartY = 0
+
+function onLightboxTouchStart(e: TouchEvent) {
+  if (e.touches.length !== 1) {
+    swipeStartX = null
+    return
+  }
+  swipeStartX = e.touches[0]!.clientX
+  swipeStartY = e.touches[0]!.clientY
+}
+
+function onLightboxTouchCancel() {
+  swipeStartX = null
+}
+
+function onLightboxTouchEnd(e: TouchEvent) {
+  if (swipeStartX === null || e.changedTouches.length !== 1) {
+    swipeStartX = null
+    return
+  }
+  const dx = e.changedTouches[0]!.clientX - swipeStartX
+  const dy = e.changedTouches[0]!.clientY - swipeStartY
+  swipeStartX = null
+  if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return
+  if (dx < 0) nextPhoto()
+  else prevPhoto()
 }
 
 // Unduhan: hanya foto (video dilewati). Foto WebP di storage dikonversi ke
@@ -179,6 +209,11 @@ const canDownloadCurrent = computed(() =>
 
 const photoPage = ref(1)
 const photosPerPage = 24
+
+// Mobile: 1 nomor halaman + semua tombol panah & double arrow agar pagination selalu satu baris;
+// desktop tetap 5 nomor halaman.
+const isDesktop = useMediaQuery('(min-width: 768px)')
+const photoPaginationSiblingCount = computed(() => (isDesktop.value ? 2 : 0))
 const photoCount = computed(() => album.value?.photos?.length || 0)
 const pagedPhotos = computed(() => {
   const start = (photoPage.value - 1) * photosPerPage
@@ -524,6 +559,7 @@ if (import.meta.client) {
         v-model:page="photoPage"
         :total="photoCount"
         :items-per-page="photosPerPage"
+        :sibling-count="photoPaginationSiblingCount"
       />
     </div>
 
@@ -543,6 +579,9 @@ if (import.meta.client) {
         aria-modal="true"
         aria-label="Foto album"
         @click.self="closeLightbox"
+        @touchstart.passive="onLightboxTouchStart"
+        @touchend.passive="onLightboxTouchEnd"
+        @touchcancel="onLightboxTouchCancel"
       >
         <button
           data-lightbox-close

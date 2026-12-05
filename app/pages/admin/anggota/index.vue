@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 // ------------------------------------------------------------
 //  IMPORTS – semua simbol yang dipakai dalam script setup
 //  Nuxt‑4 menyediakan auto‑imports, tetapi TypeScript/Volar
@@ -22,7 +22,7 @@ const { data: items, refresh } = await useAsyncData('admin-members', async () =>
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
-const form = reactive({ nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: '', foto_url: '' as string | null })
+const form = reactive({ nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknik Elektro', angkatan: 2023, status: '', foto_url: '' as string | null })
 const loading = ref(false)
 // Foto lama hanya dihapus dari storage setelah perubahan berhasil disimpan.
 const oldFotoUrl = ref<string | null>(null)
@@ -62,7 +62,7 @@ const emailError = computed(() =>
 function openCreate() {
   editing.value = null
   oldFotoUrl.value = null
-  Object.assign(form, { nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknologi Rekayasa Komputer', angkatan: 2023, status: '', foto_url: '' })
+  Object.assign(form, { nim: '', nama: '', email: '', no_telepon: '', jurusan: 'Teknik Elektro', angkatan: 2023, status: '', foto_url: '' })
   clearErrors()
   modalOpen.value = true
 }
@@ -295,23 +295,17 @@ function removePhoto() {
       <!-- Mobile: kartu per anggota -->
       <div class="space-y-3 md:hidden">
         <div v-for="m in sortedItems" :key="m.id" class="rounded-lg border border-default p-3" :class="isSelected(m.id) ? 'bg-primary/5' : ''">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex min-w-0 items-center gap-2">
-              <UCheckbox
-                :model-value="isSelected(m.id)"
-                :aria-label="`Pilih anggota ${m.nama}`"
-                @update:model-value="toggleSelected(m.id)"
-              />
-              <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-9 h-9 rounded-full object-cover shrink-0" />
-              <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
-              <div class="min-w-0">
-                <p class="font-medium wrap-break-words">{{ m.nama }}</p>
-                <p class="text-xs text-muted">{{ m.nim }}</p>
-              </div>
-            </div>
-            <div class="flex shrink-0">
-              <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(m)" />
-              <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(m)" />
+          <div class="flex items-center gap-2">
+            <UCheckbox
+              :model-value="isSelected(m.id)"
+              :aria-label="`Pilih anggota ${m.nama}`"
+              @update:model-value="toggleSelected(m.id)"
+            />
+            <img v-if="m.foto_url" :src="m.foto_url" :alt="m.nama" class="w-9 h-9 rounded-full object-cover shrink-0" />
+            <div v-else class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white bg-linear-to-br from-slate-500 to-slate-700 shrink-0">{{ initials(m.nama) }}</div>
+            <div class="min-w-0 flex-1">
+              <p class="font-medium wrap-break-words">{{ m.nama }}</p>
+              <p class="text-xs text-muted">{{ m.nim }}</p>
             </div>
           </div>
           <dl class="mt-2 space-y-1 text-xs">
@@ -324,6 +318,10 @@ function removePhoto() {
               <dd class="text-right">{{ m.status }}</dd>
             </div>
           </dl>
+          <div class="flex items-center justify-end gap-1 pt-2 mt-3 -mr-3 -mb-1 border-t border-default/50">
+            <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(m)" />
+            <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(m)" />
+          </div>
         </div>
         <p v-if="!sortedItems.length" class="py-6 text-center text-sm text-muted">
           {{ items?.length ? 'Tidak ada anggota yang cocok dengan pencarian.' : 'Belum ada anggota.' }}

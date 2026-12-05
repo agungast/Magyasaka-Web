@@ -359,16 +359,19 @@ async function executeDelete() {
     </div>
 
     <!-- Tab filter semester: dari semester terbaru (kiri) ke lama (kanan) -->
-    <div v-if="sortedSemesters.length" class="flex gap-1 overflow-x-auto pb-2 mb-4">
+    <div v-if="sortedSemesters.length" class="flex gap-1 overflow-x-auto pb-2 mb-4 scrollbar-subtle">
       <UButton
         v-for="sem in sortedSemesters"
         :key="sem.id"
-        :label="`Sem ${sem.nomor} ${sem.tipe}`"
         :color="filterSemesterId === sem.id ? 'primary' : 'neutral'"
         :variant="filterSemesterId === sem.id ? 'solid' : 'ghost'"
         size="sm"
+        class="shrink-0 whitespace-nowrap"
         @click="filterSemesterId = sem.id"
-      />
+      >
+        <span class="md:hidden">Sem {{ sem.nomor }}</span>
+        <span class="hidden md:inline">Semester {{ sem.nomor }} {{ sem.tipe }}</span>
+      </UButton>
     </div>
 
     <!-- Semester 7: tampilkan pemberitahuan periode magang seperti di halaman jadwal user -->
@@ -400,22 +403,16 @@ async function executeDelete() {
       <!-- Mobile: kartu per jadwal -->
       <div class="space-y-3 md:hidden">
         <div v-for="s in filteredItems" :key="s.id" class="rounded-lg border border-default p-3" :class="isSelected(s.id) ? 'bg-primary/5' : ''">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex min-w-0 items-start gap-2">
-              <UCheckbox
-                class="mt-0.5"
-                :model-value="isSelected(s.id)"
-                :aria-label="`Pilih jadwal ${s.mata_kuliah}`"
-                @update:model-value="toggleSelected(s.id)"
-              />
-              <div class="min-w-0">
-                <p class="font-medium wrap-break-words">{{ s.mata_kuliah }}</p>
-                <p class="text-xs text-muted wrap-break-words">{{ s.dosen }}</p>
-              </div>
-            </div>
-            <div class="flex shrink-0">
-              <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(s)" />
-              <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(s)" />
+          <div class="flex items-start gap-2">
+            <UCheckbox
+              class="mt-0.5"
+              :model-value="isSelected(s.id)"
+              :aria-label="`Pilih jadwal ${s.mata_kuliah}`"
+              @update:model-value="toggleSelected(s.id)"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="font-medium wrap-break-words">{{ s.mata_kuliah }}</p>
+              <p class="text-xs text-muted wrap-break-words">{{ s.dosen }}</p>
             </div>
           </div>
           <dl class="mt-2 space-y-1 text-xs">
@@ -440,6 +437,10 @@ async function executeDelete() {
               <dd><span class="inline-block w-3 h-3 rounded-full" :style="{ backgroundColor: s.warna }" aria-label="warna" /></dd>
             </div>
           </dl>
+          <div class="flex items-center justify-end gap-1 pt-2 mt-3 -mr-3 -mb-1 border-t border-default/50">
+            <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(s)" />
+            <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDelete(s)" />
+          </div>
         </div>
         <p v-if="!filteredItems.length" class="py-6 text-center text-sm text-muted">
           {{ items?.length ? 'Tidak ada jadwal yang cocok dengan filter atau pencarian.' : 'Belum ada jadwal.' }}

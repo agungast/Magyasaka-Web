@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useHead, useSeoMeta } from '#app'
 import { useColorMode, useSupabaseClient, useSupabaseUser } from '#imports'
@@ -26,6 +26,21 @@ useHead({
 })
 const router = useRouter()
 const isLoggedIn = computed(() => !!user.value)
+const searchInput = ref<HTMLInputElement | null>(null)
+
+// Ponsel: jangan buka keyboard otomatis; desktop tetap langsung fokus.
+watch(isSearchOpen, async (open) => {
+  if (!open) return
+  await nextTick()
+  if (window.matchMedia('(pointer: fine)').matches) searchInput.value?.focus()
+})
+
+// Reka memfokuskan input pertama; di ponsel fokuskan wadah dialog saja agar keyboard tidak terbuka.
+function handleSearchAutoFocus(event: Event) {
+  if (window.matchMedia('(pointer: fine)').matches) return
+  event.preventDefault()
+  ;(event.target as HTMLElement | null)?.focus()
+}
 
 async function logout() {
   await supabase.auth.signOut()
@@ -97,7 +112,7 @@ if (import.meta.client) {
       <template #left>
         <NuxtLink
           to="/"
-          class="flex items-center gap-2.5 focus-visible:outline-3 outline-primary/25 rounded-md p-1 -ms-1"
+          class="flex items-center gap-2.5 focus-visible:outline-3 outline-primary/25 rounded-md p-1 -ms-1 min-h-10"
         >
           <MagyasakaCrest :size="30" class="text-highlighted" />
           <span class="font-display font-extrabold text-[17px] tracking-[-0.02em] leading-none">
@@ -210,17 +225,17 @@ if (import.meta.client) {
     </UMain>
 
     <!-- Search Modal -->
-    <UModal v-model:open="isSearchOpen">
+    <UModal v-model:open="isSearchOpen" :content="{ onOpenAutoFocus: handleSearchAutoFocus }">
       <template #content>
         <div class="p-4">
           <div class="flex items-center gap-3 mb-4">
             <UIcon name="i-lucide-search" class="text-xl text-muted" />
             <input
+              ref="searchInput"
               v-model="searchQuery"
               type="text"
               placeholder="Cari tugas, jadwal, anggota..."
               class="min-w-0 flex-1 bg-transparent border-none outline-none focus-visible:outline-2 text-base sm:text-lg placeholder:text-muted"
-              autofocus
             >
           </div>
           <USeparator />

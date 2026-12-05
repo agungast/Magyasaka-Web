@@ -736,7 +736,7 @@ if (import.meta.client) {
               <p class="text-sm text-muted">{{ album.deskripsi }}</p>
             </div>
           </div>
-          <div class="flex gap-1">
+          <div class="hidden md:flex shrink-0 gap-1">
             <UButton
               v-if="(album.photos?.length || 0) > 0"
               size="xs"
@@ -886,6 +886,21 @@ if (import.meta.client) {
           :label="expandedAlbums.includes(album.id) ? 'Sembunyikan' : `Lihat semua ${album.photos.length} foto/video`"
           @click="toggleExpand(album.id)"
         />
+        <div class="flex md:hidden items-center justify-end gap-1 pt-2 mt-3 -mr-3 -mb-1 border-t border-default/50">
+          <UButton
+            v-if="(album.photos?.length || 0) > 0"
+            size="xs"
+            variant="ghost"
+            :color="isSelectMode(album.id) ? 'primary' : 'neutral'"
+            :icon="isSelectMode(album.id) ? 'i-lucide-square-check' : 'i-lucide-square-dashed-mouse-pointer'"
+            :title="isSelectMode(album.id) ? 'Keluar mode pilih' : 'Pilih foto'"
+            :aria-label="isSelectMode(album.id) ? 'Keluar mode pilih' : 'Pilih foto'"
+            @click="isSelectMode(album.id) ? exitSelectMode(album.id) : enterSelectMode(album.id)"
+          />
+          <UButton size="xs" variant="ghost" icon="i-lucide-images" aria-label="Kelola foto" @click="openPhotos(album)" />
+          <UButton size="xs" variant="ghost" icon="i-lucide-edit" aria-label="Edit" @click="openEdit(album)" />
+          <UButton size="xs" variant="ghost" color="error" icon="i-lucide-trash-2" aria-label="Hapus" @click="confirmDeleteAlbum(album)" />
+        </div>
       </UCard>
       <p v-if="!pagedAlbums.length" class="py-10 text-center text-sm text-muted">
         {{ albums?.length ? 'Tidak ada album yang cocok dengan filter atau pencarian.' : 'Belum ada album.' }}
