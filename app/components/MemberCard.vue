@@ -130,7 +130,7 @@ const programStudiLabel = computed(() => (props.member.program_studi || '').trim
                 <UIcon name="i-lucide-user" class="text-xl" />
               </div>
               <div class="min-w-0">
-                <h3 class="font-bold text-lg text-default leading-snug wrap-break-words">{{ member.nama }}</h3>
+                <h3 class="font-bold text-lg text-default leading-snug wrap-anywhere">{{ member.nama }}</h3>
                 <p class="text-xs text-muted">Detail anggota kelas</p>
               </div>
             </div>
@@ -150,7 +150,7 @@ const programStudiLabel = computed(() => (props.member.program_studi || '').trim
                 {{ initials }}
               </div>
               <div class="min-w-0">
-                <p class="font-semibold text-default wrap-break-words">{{ member.nama }}</p>
+                <p class="font-semibold text-default wrap-anywhere">{{ member.nama }}</p>
                 <p class="font-mono tracking-wide text-xs text-muted mt-0.5">{{ member.nim || '-' }}</p>
               </div>
             </div>
@@ -158,23 +158,23 @@ const programStudiLabel = computed(() => (props.member.program_studi || '').trim
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
                 <dt class="text-xs text-muted">Nama</dt>
-                <dd class="text-default font-medium wrap-break-words">{{ member.nama || '-' }}</dd>
+                <dd class="text-default font-medium wrap-anywhere">{{ member.nama || '-' }}</dd>
               </div>
               <div>
                 <dt class="text-xs text-muted">NIM</dt>
                 <dd class="text-default font-medium font-mono">{{ member.nim || '-' }}</dd>
               </div>
-              <div>
+              <div class="sm:col-span-2 min-w-0">
                 <dt class="text-xs text-muted">Email</dt>
-                <dd class="text-default font-medium wrap-break-words">{{ member.email || '-' }}</dd>
+                <dd class="text-default font-medium truncate" :title="member.email || undefined">{{ member.email || '-' }}</dd>
               </div>
               <div>
                 <dt class="text-xs text-muted">Jurusan</dt>
-                <dd class="text-default font-medium wrap-break-words">{{ jurusanLabel }}</dd>
+                <dd class="text-default font-medium wrap-anywhere">{{ jurusanLabel }}</dd>
               </div>
               <div>
                 <dt class="text-xs text-muted">Program Studi</dt>
-                <dd class="text-default font-medium wrap-break-words">{{ programStudiLabel }}</dd>
+                <dd class="text-default font-medium wrap-anywhere">{{ programStudiLabel }}</dd>
               </div>
               <div>
                 <dt class="text-xs text-muted">Status</dt>

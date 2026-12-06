@@ -1,7 +1,7 @@
 // Unggah langsung dari browser: kompres gambar ke WebP (orientasi EXIF tetap
 // lurus, HEIC didukung) dan video ke MP4 via ffmpeg.wasm, lalu unggah ke
 // Supabase Storage. Dipakai bersama oleh galeri dan proyek. Kompresi gambar
-// memakai createImageBitmap + canvas; HEIC dikonversi dulu via heic2any.
+// memakai createImageBitmap + canvas; HEIC dikonversi dulu via heic-to.
 
 import { thumb800PathFor, thumbPathFor } from '../utils/image'
 
@@ -166,12 +166,17 @@ export async function zipPhotos(files: { name: string; blob: Blob }[]): Promise<
 // tidak miring; mundur ke decode <img> bila API itu tidak tersedia.
 export async function compressImage(file: File, maxDim = 1920, quality = 0.8): Promise<Blob> {
   // HEIC/HEIF tidak bisa didecode langsung browser non-Safari. Konversi ke
-  // JPEG dulu lewat libheif (WASM), diimpor dinamis agar tidak membebani muat awal.
+  // JPEG dulu lewat libheif (WASM) versi terbaru, diimpor dinamis agar tidak
+  // membebani muat awal. heic2any sengaja tidak dipakai: libheif bawaannya
+  // menolak HEIC dari iOS 18+ ("ERR_LIBHEIF format not supported").
   const source: Blob = isHeicFile(file)
     ? await (async () => {
-        const { default: heic2any } = await import('heic2any')
-        const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 })
-        return Array.isArray(out) ? out[0]! : out
+        const { heicTo } = await import('heic-to')
+        try {
+          return await heicTo({ blob: file, type: 'image/jpeg', quality: 0.9 })
+        } catch (err) {
+          throw new Error('Foto HEIC gagal dikonversi. Coba simpan ulang sebagai JPEG lalu unggah lagi.', { cause: err })
+        }
       })()
     : file
 

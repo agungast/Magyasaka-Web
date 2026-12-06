@@ -113,6 +113,12 @@ function onLightboxTouchEnd(e: TouchEvent) {
 const downloading = ref(false)
 const downloadError = ref('')
 const zipProgress = ref('')
+// Batal unduh semua: cek di antara konversi & sebelum simpan ZIP.
+const cancelRequested = ref(false)
+
+function cancelDownload() {
+  cancelRequested.value = true
+}
 
 // Selection mode
 const selectionMode = ref(false)
@@ -242,15 +248,18 @@ function downloadCurrent() {
 async function downloadAll() {
   if (!album.value || downloading.value) return
   downloading.value = true
+  cancelRequested.value = false
   downloadError.value = ''
   const list = images.value
   let failed = 0
   try {
     const files: { name: string; blob: Blob }[] = []
     for (let i = 0; i < list.length; i++) {
+      if (cancelRequested.value) return
       zipProgress.value = `Mengonversi foto ${i + 1}/${list.length}…`
       try {
         const jpeg = await imageToJpeg(await fetchMediaBlob(list[i]!.url))
+        if (cancelRequested.value) return
         files.push({
           name: jpegFilename(`${album.value.nama}-${String(i + 1).padStart(2, '0')}`),
           blob: jpeg
@@ -259,14 +268,18 @@ async function downloadAll() {
         failed++
       }
     }
+    if (cancelRequested.value) return
     if (!files.length) throw new Error('Tidak ada foto yang bisa diunduh')
     zipProgress.value = `Mengemas ${files.length} foto…`
-    saveBlob(await zipPhotos(files), `${safeFilename(album.value.nama)}.zip`)
+    const zipped = await zipPhotos(files)
+    if (cancelRequested.value) return
+    saveBlob(zipped, `${safeFilename(album.value.nama)}.zip`)
     if (failed) downloadError.value = `${failed} foto gagal diunduh dan tidak masuk ZIP.`
   } catch {
-    downloadError.value = 'Gagal membuat ZIP. Periksa koneksi lalu coba lagi.'
+    if (!cancelRequested.value) downloadError.value = 'Gagal membuat ZIP. Periksa koneksi lalu coba lagi.'
   } finally {
     downloading.value = false
+    cancelRequested.value = false
     zipProgress.value = ''
   }
 }
@@ -392,6 +405,17 @@ if (import.meta.client) {
           :disabled="selectionMode"
           class="w-full sm:w-auto"
           @click="downloadAll"
+        />
+        <UButton
+          v-if="downloading && !selectionMode"
+          label="Batal"
+          icon="i-lucide-x"
+          variant="outline"
+          color="neutral"
+          size="sm"
+          :disabled="cancelRequested"
+          class="w-full sm:w-auto"
+          @click="cancelDownload"
         />
         <UButton
           :label="selectionMode ? 'Batal pilih' : 'Pilih foto'"
