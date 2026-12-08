@@ -125,21 +125,6 @@ export function useOfficers() {
   }, { lazy: true })
 }
 
-export function useAlbums() {
-  return useAsyncData('albums', async () => {
-    if (isSupabaseConfigured()) {
-      const client = useSupabaseClient()
-      const { data, error } = await client
-        .from('albums')
-        .select('id, nama, deskripsi, tanggal_kegiatan, cover_url, cover_thumb_url, is_featured, created_at, photos(count)')
-        .order('tanggal_kegiatan', { ascending: false })
-      if (error) throw error
-      return data
-    }
-    return []
-  }, { lazy: true })
-}
-
 export function useAlbum(id: string) {
   return useAsyncData(`album-${id}`, async () => {
     if (isSupabaseConfigured()) {

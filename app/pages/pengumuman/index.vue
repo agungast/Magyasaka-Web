@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useAnnouncements } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
 import { announcementColors } from '~/utils/announcement'
 import { formatDateId } from '~/utils/date'
 
 useSeoMeta({ title: 'Pengumuman - Magyasaka' })
-
-const { data: announcements, status } = useAnnouncements()
 
 const searchQuery = ref('')
 const filterKategori = ref('semua')
@@ -19,20 +16,41 @@ const kategoriFilterOpts = [
   { label: 'Penting', value: 'penting' }
 ]
 
-const list = computed(() => announcements.value || [])
-const filteredList = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return list.value.filter((a) => {
-    const kategori = (a.kategori || '').toLowerCase()
-    if (filterKategori.value !== 'semua' && kategori !== filterKategori.value) return false
-    if (q && ![a.judul, a.konten, a.penulis].some(v => String(v || '').toLowerCase().includes(q))) return false
-    return true
-  })
-})
+const debouncedSearch = useDebounce(searchQuery, 400)
+const page = ref(1)
+const itemsPerPage = 10
 
-// Arsip: tampilkan per halaman supaya tidak semua pengumuman dimuat sekaligus.
-const { page, itemsPerPage, total, pagedItems } = usePagination(filteredList, 10)
+interface PengumumanList {
+  items: any[]
+  total: number
+  totalAll: number
+  page: number
+}
+
+// Pagination + filter dijalankan di server; browser hanya menerima satu halaman.
+const params = computed(() => ({
+  page: page.value,
+  q: debouncedSearch.value.trim(),
+  kategori: filterKategori.value
+}))
+
+const { data, status } = useAsyncData<PengumumanList>(
+  'public-pengumuman',
+  () => $fetch('/api/public/pengumuman', { query: params.value }),
+  { watch: [params] }
+)
+
+const loading = computed(() => !data.value && (status.value === 'pending' || status.value === 'idle'))
+const items = computed(() => data.value?.items ?? [])
+const total = computed(() => data.value?.total ?? 0)
+const totalAll = computed(() => data.value?.totalAll ?? 0)
+
 watch([searchQuery, filterKategori], () => { page.value = 1 })
+
+watch(total, (value) => {
+  const maxPage = Math.max(1, Math.ceil(value / itemsPerPage))
+  if (page.value > maxPage) page.value = maxPage
+})
 </script>
 
 <template>
@@ -45,11 +63,11 @@ watch([searchQuery, filterKategori], () => { page.value = 1 })
       <p class="text-muted mt-1">Semua pengumuman kelas, terbaru di atas.</p>
     </div>
 
-    <div v-if="status === 'pending' && !list.length" class="space-y-4">
+    <div v-if="loading" class="space-y-4">
       <USkeleton v-for="i in 3" :key="i" class="h-24 rounded-xl" />
     </div>
 
-    <div v-else-if="!list.length" class="text-center py-16 border-y border-default">
+    <div v-else-if="totalAll === 0" class="text-center py-16 border-y border-default">
       <UIcon name="i-lucide-megaphone" class="text-3xl text-muted mb-2" />
       <p class="text-muted text-sm">Belum ada pengumuman.</p>
     </div>
@@ -61,13 +79,13 @@ watch([searchQuery, filterKategori], () => { page.value = 1 })
         <p class="text-xs text-muted sm:ml-auto">{{ total }} pengumuman</p>
       </div>
 
-      <div v-if="!pagedItems.length" class="text-center py-12 border-y border-default">
+      <div v-if="!items.length" class="text-center py-12 border-y border-default">
         <UIcon name="i-lucide-search-x" class="text-3xl text-muted mb-2" />
         <p class="text-muted text-sm">Tidak ada pengumuman yang cocok dengan pencarian atau filter.</p>
       </div>
 
       <div v-else class="divide-y divide-default">
-        <article v-for="announcement in pagedItems" :key="announcement.id" class="py-5 flex items-start gap-4">
+        <article v-for="announcement in items" :key="announcement.id" class="py-5 flex items-start gap-4">
           <div class="accent w-10 h-10 rounded-md flex items-center justify-center shrink-0" :style="{ '--accent': 'var(--ui-color-primary)' }">
             <UIcon name="i-lucide-megaphone" class="text-lg" />
           </div>

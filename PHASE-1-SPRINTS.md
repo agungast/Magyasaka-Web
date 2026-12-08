@@ -15,7 +15,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 **Prinsip kerja Phase 1**
 
-- Filter, search, dan pagination dikerjakan di client karena jumlah data sekelas kecil. Tidak ada perubahan query server selain kolom baru `projects.tanggal_selesai`.
+- Filter, search, dan pagination publik dikerjakan di server lewat endpoint Nitro `/api/public/*`; panel admin tetap client-side karena datanya sudah dimuat untuk edit. Tidak ada perubahan skema selain kolom baru `projects.tanggal_selesai`.
 - Tidak menambah dependensi baru kecuali disetujui untuk fitur ZIP galeri (lihat Sprint 4).
 - Pertahankan pola Nuxt UI yang sudah dipakai (`UInput`, `USelect`, `UButton`, `UCard`, `UPagination`).
 - Setiap sprint harus lolos `npm run typecheck` dan `npm run lint` sebelum dianggap selesai.
@@ -310,7 +310,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Keputusan & Asumsi
 
-1. **Pagination client-side.** Jumlah data kelas kecil; tidak perlu query `range()` ke Supabase.
+1. **Pagination publik di server.** Halaman Tugas, Galeri, Proyek, dan Pengumuman meminta satu halaman ke endpoint Nitro `/api/public/*`; search/filter ikut dihitung server sehingga hasil tidak terpotong per halaman. Panel admin tetap client-side.
 2. **Search tetap memakai Fuse.js** untuk pencarian global. Search per halaman memakai filter string sederhana.
 3. **Date range** memakai `tanggal_kegiatan` untuk galeri dan `tanggal_selesai` untuk proyek.
 4. **NIM ditampilkan penuh** sesuai permintaan. Ini mengurangi privasi data anggota; pastikan sudah disetujui pengurus.
@@ -331,7 +331,7 @@ Dokumen ini memecah 8 perbaikan Phase 1 menjadi sprint yang bisa dikerjakan dan 
 
 ## Di Luar Scope Phase 1
 
-- Pagination/server-side search untuk dataset besar.
+- Endpoint publik masih memuat seluruh baris dari Supabase lalu memotong per halaman di server; pindahkan ke `.range()`/RPC kalau data kelas membesar.
 - Upload/download video galeri.
 - Perubahan RLS atau peran admin.
 - Sinkronisasi status tugas per akun.

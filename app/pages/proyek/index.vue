@@ -1,43 +1,54 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
-import { useProjects } from '~/composables/useData'
 import { formatDateId } from '~/utils/date'
 import { projectKategoriLabel, projectKategoris } from '~/utils/project'
 // Fase 3: Katalog Proyek Kelas
 useSeoMeta({ title: 'Proyek Kelas - Magyasaka' })
 
-const { data: projects, error, refresh } = useProjects()
-
 const searchQuery = ref('')
 const filterKategori = ref('semua')
 const dateFrom = ref('')
 const dateTo = ref('')
+const debouncedSearch = useDebounce(searchQuery, 400)
 const page = ref(1)
 const itemsPerPage = 9
 
-const allProjects = computed(() => (projects.value || []))
+interface ProyekList {
+  items: any[]
+  total: number
+  totalAll: number
+  page: number
+  featured: any[]
+  kategoris: string[]
+}
 
-const FEATURED_LIMIT = 4
-const highlightedProjects = computed(() =>
-  allProjects.value.filter((p: any) => p.is_highlighted).slice(0, FEATURED_LIMIT)
+const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '')
+
+// Pagination + filter dijalankan di server; browser hanya menerima satu halaman.
+const params = computed(() => ({
+  page: page.value,
+  q: debouncedSearch.value.trim(),
+  kategori: filterKategori.value,
+  from: dateOnly(dateFrom.value),
+  to: dateOnly(dateTo.value)
+}))
+
+const { data, error, refresh } = useAsyncData<ProyekList>(
+  'public-proyek',
+  () => $fetch('/api/public/proyek', { query: params.value }),
+  { watch: [params] }
 )
 
-// Sorotan sudah tampil di atas; jangan ulang proyek yang sama di daftar bawah.
-// Proyek unggulan di luar kuota tetap tampil di daftar biasa.
-const otherProjects = computed(() => {
-  const shown = new Set(highlightedProjects.value.map((p: any) => p.id))
-  return allProjects.value.filter((p: any) => !shown.has(p.id))
-})
+const highlightedProjects = computed(() => data.value?.featured ?? [])
+const pagedProjects = computed(() => data.value?.items ?? [])
+const visibleCount = computed(() => data.value?.total ?? 0)
+const totalAll = computed(() => data.value?.totalAll ?? 0)
 
-const kategoriOptions = computed(() => {
-  const names = Array.from(new Set(allProjects.value.flatMap((p: any) => projectKategoris(p.kategori)))) as string[]
-  names.sort((a, b) => a.localeCompare(b))
-  return [
-    { label: 'Semua kategori', value: 'semua' },
-    ...names.map(n => ({ label: projectKategoriLabel(n), value: n }))
-  ]
-})
+const kategoriOptions = computed(() => [
+  { label: 'Semua kategori', value: 'semua' },
+  ...(data.value?.kategoris ?? []).map(n => ({ label: projectKategoriLabel(n), value: n }))
+])
 
 // Proyek tanpa kategori tetap tampil sebagai "umum".
 const kategoris = (p: any) => {
@@ -52,41 +63,13 @@ const hasFilter = computed(() =>
   || !!dateTo.value
 )
 
-const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '')
-
-const filteredProjects = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  const from = dateOnly(dateFrom.value)
-  const to = dateOnly(dateTo.value)
-  return allProjects.value.filter((p: any) => {
-    if (filterKategori.value !== 'semua' && !projectKategoris(p.kategori).includes(filterKategori.value)) return false
-    if (q) {
-      const haystack = [
-        p.nama,
-        p.deskripsi,
-        ...(Array.isArray(p.teknologi) ? p.teknologi : []),
-        ...(Array.isArray(p.anggota) ? p.anggota : [])
-      ].join(' ').toLowerCase()
-      if (!haystack.includes(q)) return false
-    }
-    if (!from && !to) return true
-    const d = dateOnly(p.tanggal_selesai)
-    if (!d) return false
-    return (!from || d >= from) && (!to || d <= to)
-  })
-})
-
-// Tanpa filter: sorotan tampil terpisah, sisanya dipaginasi.
-// Dengan filter: semua hasil masuk satu grid agar tidak ada proyek ganda.
-const visibleProjects = computed(() => hasFilter.value ? filteredProjects.value : otherProjects.value)
-const visibleCount = computed(() => visibleProjects.value.length)
-const pagedProjects = computed(() => {
-  const start = (page.value - 1) * itemsPerPage
-  return visibleProjects.value.slice(start, start + itemsPerPage)
-})
-
 watch([searchQuery, filterKategori, dateFrom, dateTo], () => {
   page.value = 1
+})
+
+watch(visibleCount, (value) => {
+  const maxPage = Math.max(1, Math.ceil(value / itemsPerPage))
+  if (page.value > maxPage) page.value = maxPage
 })
 
 function resetFilters() {
@@ -306,7 +289,7 @@ const kategoriColors: Record<string, string> = {
       />
     </div>
 
-    <div v-else-if="allProjects.length === 0" class="text-center py-16">
+    <div v-else-if="totalAll === 0" class="text-center py-16">
       <UIcon name="i-lucide-package-open" class="text-5xl text-muted mb-3" />
       <h3 class="font-semibold text-lg mb-1">Belum ada proyek</h3>
       <p class="text-muted text-sm">Proyek kelas akan ditampilkan di sini</p>

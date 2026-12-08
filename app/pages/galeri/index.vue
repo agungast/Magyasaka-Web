@@ -1,36 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
-import { useAlbums } from '~/composables/useData'
 import { thumbSrcSet } from '~/utils/image'
 // Fase 3: Galeri Kegiatan
 useSeoMeta({ title: 'Galeri - Magyasaka' })
 
-const { data: albums, status: albumsStatus, error, refresh } = useAlbums()
-
-// Lazy: data album belum ada saat pindah halaman — tampilkan skeleton, bukan
-// state "Belum ada album".
-const loading = computed(() => albumsStatus.value === 'pending' || albumsStatus.value === 'idle')
-
 const searchQuery = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
+const debouncedSearch = useDebounce(searchQuery, 400)
 const page = ref(1)
 const itemsPerPage = 9
 
-const allAlbums = computed(() => albums.value || [])
-
-// Batasi section unggulan; album unggulan selebihnya tetap tampil di daftar bawah.
-const FEATURED_LIMIT = 4
-const featuredAlbums = computed(() =>
-  allAlbums.value.filter((a: any) => a.is_featured).slice(0, FEATURED_LIMIT)
-)
-
-// Album unggulan yang sudah tampil di atas; jangan ulang album yang sama di bawah.
-const otherAlbums = computed(() => {
-  const shownIds = new Set(featuredAlbums.value.map((a: any) => a.id))
-  return allAlbums.value.filter((a: any) => !shownIds.has(a.id))
-})
+interface GaleriList {
+  items: any[]
+  total: number
+  totalAll: number
+  page: number
+  featured: any[]
+}
 
 const hasFilter = computed(() =>
   !!searchQuery.value.trim() || !!dateFrom.value || !!dateTo.value
@@ -40,30 +28,36 @@ const hasFilter = computed(() =>
 // string tetap inklusif per hari.
 const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '')
 
-const filteredAlbums = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  const from = dateOnly(dateFrom.value)
-  const to = dateOnly(dateTo.value)
-  return allAlbums.value.filter((a: any) => {
-    if (q && !`${a.nama || ''} ${a.deskripsi || ''}`.toLowerCase().includes(q)) return false
-    if (!from && !to) return true
-    const d = dateOnly(a.tanggal_kegiatan)
-    if (!d) return false
-    return (!from || d >= from) && (!to || d <= to)
-  })
-})
+// Pagination + filter dijalankan di server; browser hanya menerima satu halaman.
+const params = computed(() => ({
+  page: page.value,
+  q: debouncedSearch.value.trim(),
+  from: dateOnly(dateFrom.value),
+  to: dateOnly(dateTo.value)
+}))
 
-// Tanpa filter: unggulan tampil terpisah, sisanya dipaginasi.
-// Dengan filter: semua hasil masuk satu grid agar tidak ada album ganda.
-const visibleAlbums = computed(() => hasFilter.value ? filteredAlbums.value : otherAlbums.value)
-const visibleCount = computed(() => visibleAlbums.value.length)
-const pagedAlbums = computed(() => {
-  const start = (page.value - 1) * itemsPerPage
-  return visibleAlbums.value.slice(start, start + itemsPerPage)
-})
+const { data, status, error, refresh } = useAsyncData<GaleriList>(
+  'public-galeri',
+  () => $fetch('/api/public/galeri', { query: params.value }),
+  { watch: [params] }
+)
+
+// Lazy: data album belum ada saat pindah halaman — tampilkan skeleton, bukan
+// state "Belum ada album".
+const loading = computed(() => !data.value && (status.value === 'pending' || status.value === 'idle'))
+
+const featuredAlbums = computed(() => data.value?.featured ?? [])
+const visibleCount = computed(() => data.value?.total ?? 0)
+const totalAll = computed(() => data.value?.totalAll ?? 0)
+const pagedAlbums = computed(() => data.value?.items ?? [])
 
 watch([searchQuery, dateFrom, dateTo], () => {
   page.value = 1
+})
+
+watch(visibleCount, (value) => {
+  const maxPage = Math.max(1, Math.ceil(value / itemsPerPage))
+  if (page.value > maxPage) page.value = maxPage
 })
 
 function resetFilters() {
@@ -271,7 +265,7 @@ function coverOf(album: any) {
       />
     </div>
 
-    <div v-else-if="allAlbums.length === 0" class="text-center py-16">
+    <div v-else-if="totalAll === 0" class="text-center py-16">
       <UIcon name="i-lucide-image-off" class="text-5xl text-muted mb-3" />
       <h3 class="font-semibold text-lg mb-1">Belum ada album</h3>
       <p class="text-muted text-sm">Album kegiatan akan ditampilkan di sini</p>

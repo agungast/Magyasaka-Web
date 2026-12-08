@@ -1,20 +1,41 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useSeoMeta } from '#app'
-import { useAssignments } from '~/composables/useData'
 import { parseDescription } from '~/utils/description'
 import { assignmentTypeIcons, assignmentTypeColors } from '~/utils/assignment'
-import { deadlineInfo, effectiveDate, formatDateTime, isPastDue } from '~/utils/date'
+import { deadlineInfo, effectiveDate, formatDateTime } from '~/utils/date'
 // Fase 2: Daftar Tugas & Ujian
 useSeoMeta({ title: 'Tugas & Ujian - Magyasaka' })
-
-const { data: assignments } = useAssignments()
 
 const filterType = ref('semua')
 const filterStatus = ref<'upcoming' | 'past' | 'nodate' | 'all'>('upcoming')
 const searchQuery = ref('')
+const debouncedSearch = useDebounce(searchQuery, 400)
 const page = ref(1)
 const itemsPerPage = 10
+
+interface TugasList {
+  items: any[]
+  total: number
+  totalAll: number
+  page: number
+  counts: { upcoming: number, past: number, nodate: number, all: number }
+  upcomingExams: any[]
+}
+
+// Pagination + filter dijalankan di server; browser hanya menerima satu halaman.
+const params = computed(() => ({
+  page: page.value,
+  q: debouncedSearch.value.trim(),
+  status: filterStatus.value,
+  tipe: filterType.value
+}))
+
+const { data } = useAsyncData<TugasList>(
+  'public-tugas',
+  () => $fetch('/api/public/tugas', { query: params.value }),
+  { watch: [params] }
+)
 
 // Stored `tipe` values are lowercase (tugas/uts/uas/tubes/praktikum), so the
 // filter compares against lowercase values. Labels are cased for display only.
@@ -32,24 +53,7 @@ function tipeLabel(tipe: string | null | undefined) {
     ?? (tipe ? tipe.charAt(0).toUpperCase() + tipe.slice(1) : 'Tugas')
 }
 
-// Item tanpa tanggal acuan tidak masuk "Akan datang" maupun "Terlewat".
-function matchesStatus(a: any, status: typeof filterStatus.value) {
-  if (status === 'all') return true
-  const hasDate = !!effectiveDate(a)
-  if (status === 'upcoming') return hasDate && !isPastDue(a)
-  if (status === 'past') return hasDate && isPastDue(a)
-  return !hasDate
-}
-
-const statusCounts = computed(() => {
-  const items = (assignments.value || []) as any[]
-  return {
-    upcoming: items.filter(a => matchesStatus(a, 'upcoming')).length,
-    past: items.filter(a => matchesStatus(a, 'past')).length,
-    nodate: items.filter(a => matchesStatus(a, 'nodate')).length,
-    all: items.length
-  }
-})
+const statusCounts = computed(() => data.value?.counts ?? { upcoming: 0, past: 0, nodate: 0, all: 0 })
 
 const statusOptions = computed(() => [
   { label: `Akan datang (${statusCounts.value.upcoming})`, value: 'upcoming' },
@@ -64,28 +68,9 @@ const hasActiveFilter = computed(() =>
   || filterType.value !== 'semua'
 )
 
-const filteredAssignments = computed(() => {
-  let items = ((assignments.value || []) as any[])
-    .filter(a => matchesStatus(a, filterStatus.value))
-  if (filterType.value !== 'semua') {
-    items = items.filter((a: any) => a.tipe === filterType.value)
-  }
-  const q = searchQuery.value.trim().toLowerCase()
-  if (q) {
-    items = items.filter((a: any) =>
-      [a.judul, a.mata_kuliah, a.deskripsi, a.ruangan_ujian]
-        .some(v => (v || '').toLowerCase().includes(q))
-    )
-  }
-  return items
-})
-
-const pagedAssignments = computed(() => {
-  const start = (page.value - 1) * itemsPerPage
-  return filteredAssignments.value.slice(start, start + itemsPerPage)
-})
-
-const hasData = computed(() => (assignments.value || []).length > 0)
+const pagedAssignments = computed(() => data.value?.items ?? [])
+const total = computed(() => data.value?.total ?? 0)
+const hasData = computed(() => (data.value?.totalAll ?? 0) > 0)
 
 const detailOpen = ref(false)
 const detailTask = ref<any>(null)
@@ -99,24 +84,18 @@ watch([searchQuery, filterType, filterStatus], () => {
   page.value = 1
 })
 
+watch(total, (value) => {
+  const maxPage = Math.max(1, Math.ceil(value / itemsPerPage))
+  if (page.value > maxPage) page.value = maxPage
+})
+
 function resetFilters() {
   searchQuery.value = ''
   filterType.value = 'semua'
   filterStatus.value = 'upcoming'
 }
 
-const upcomingExams = computed(() =>
-  (assignments.value || [])
-    .filter((a: any) =>
-      ['uts', 'uas'].includes(a.tipe) && !!effectiveDate(a) && !isPastDue(a)
-    )
-    .sort((a: any, b: any) => {
-      const dateA = new Date(effectiveDate(a) || 0).getTime()
-      const dateB = new Date(effectiveDate(b) || 0).getTime()
-      return dateA - dateB
-    })
-    .slice(0, 4)
-)
+const upcomingExams = computed(() => data.value?.upcomingExams ?? [])
 
 // Satu sumber label/warna badge tenggat, dibandingkan per hari kalender.
 const deadlineLabel = (a: any) => deadlineInfo(effectiveDate(a)).label
@@ -132,7 +111,7 @@ const deadlineColor = (a: any) => deadlineInfo(effectiveDate(a)).color
           Tugas & Ujian
         </h1>
         <p class="text-muted mt-1">
-          {{ filteredAssignments.length }} item
+          {{ total }} item
         </p>
       </div>
     </div>
@@ -275,15 +254,15 @@ const deadlineColor = (a: any) => deadlineInfo(effectiveDate(a)).color
       </UCard>
     </div>
 
-    <div v-if="filteredAssignments.length > itemsPerPage" class="flex justify-center mt-6">
+    <div v-if="total > itemsPerPage" class="flex justify-center mt-6">
       <UPagination
         v-model:page="page"
-        :total="filteredAssignments.length"
+        :total="total"
         :items-per-page="itemsPerPage"
       />
     </div>
 
-    <div v-if="filteredAssignments.length === 0" class="text-center py-16">
+    <div v-if="total === 0" class="text-center py-16">
       <UIcon :name="hasData ? 'i-lucide-search-x' : 'i-lucide-inbox'" class="text-5xl text-muted mb-3" />
       <h2 class="font-semibold text-lg mb-1">
         {{ hasData ? 'Tidak ada hasil' : 'Belum ada tugas' }}
