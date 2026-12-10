@@ -2,7 +2,8 @@
 
 import { useGalleryUpload, isImageFile, isVideoFile, isVideoUrl, type UploadItem } from '~/composables/useGalleryUpload'
 import { useMembers } from '~/composables/useData'
-import { projectKategoriLabel, projectKategoris } from '~/utils/project'
+import { projectKategoriLabel, projectKategoriOptions, projectKategoris } from '~/utils/project'
+import { formatDateId, formatDateTime } from '~/utils/date'
 import { isHttpUrl } from '~/utils/url'
 
 useSeoMeta({ title: 'Kelola Proyek - Admin Magyasaka' })
@@ -16,19 +17,23 @@ const { data: items, refresh } = useAsyncData('admin-projects', async () => {
   return (data || []) as any[]
 })
 
+// Antrean pengajuan publik; hanya yang masih pending yang ditampilkan.
+const { data: submissions, refresh: refreshSubmissions } = useAsyncData('admin-project-submissions', async () => {
+  const { data, error } = await client.from('project_submissions').select('*').eq('status', 'pending').order('created_at', { ascending: true })
+  if (error) {
+    // Jangan gagalkan seluruh halaman proyek bila migration belum dijalankan.
+    console.error('Gagal memuat pengajuan proyek:', error.message)
+    return []
+  }
+  return (data || []) as any[]
+})
+
 const sortBy = ref('added-desc')
 const filterKategori = ref('semua')
 const filterHighlighted = ref('semua')
 const searchQuery = ref('')
 
-const kategoriOpts = [
-  { label: 'Akademik', value: 'akademik' },
-  { label: 'IoT', value: 'IoT' },
-  { label: 'Mobile App', value: 'Mobile App' },
-  { label: 'Web', value: 'Web' },
-  { label: 'Security', value: 'Security' },
-  { label: 'AI', value: 'AI' }
-]
+const kategoriOpts = projectKategoriOptions
 const sortOpts = [
   { label: 'Terbaru Ditambahkan', value: 'added-desc' },
   { label: 'Terlama Ditambahkan', value: 'added-asc' },
@@ -117,6 +122,8 @@ function clearSelection() {
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
+const sourceSubmission = ref<any>(null)
+const submissionsOpen = ref(false)
 const form = ref({ nama: '', deskripsi: '', detail: '', thumbnail_url: '', thumb_url: null as string | null, screenshots: [] as string[], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: [] as string[], is_highlighted: false, kategori: [] as string[], tanggal_selesai: '' })
 const loading = ref(false)
 // URL media lama dihapus dari storage hanya setelah update berhasil.
@@ -141,13 +148,40 @@ const anggotaOpts = computed(() => {
 
 function openCreate() {
   editing.value = null
+  sourceSubmission.value = null
   oldMediaUrls.value = []
   form.value = { nama: '', deskripsi: '', detail: '', thumbnail_url: '', thumb_url: null, screenshots: [], repo_url: '', website_url: '', demo_url: '', teknologi: '', anggota: [], is_highlighted: false, kategori: [], tanggal_selesai: '' }
   modalOpen.value = true
 }
 
+// Isi form Tambah Proyek dari pengajuan publik; admin tetap melengkapi media.
+function openCreateFromSubmission(s: any) {
+  editing.value = null
+  sourceSubmission.value = s
+  oldMediaUrls.value = []
+  form.value = {
+    nama: s.nama || '',
+    deskripsi: s.deskripsi || '',
+    detail: s.detail || '',
+    thumbnail_url: '',
+    thumb_url: null,
+    screenshots: [],
+    repo_url: s.repo_url || '',
+    website_url: s.website_url || '',
+    demo_url: s.demo_url || '',
+    teknologi: Array.isArray(s.teknologi) ? s.teknologi.join(', ') : s.teknologi || '',
+    anggota: Array.isArray(s.anggota) ? s.anggota : [],
+    is_highlighted: false,
+    kategori: projectKategoris(s.kategori).filter(k => projectKategoriOptions.some(o => o.value === k)),
+    tanggal_selesai: s.tanggal_selesai || ''
+  }
+  submissionsOpen.value = false
+  modalOpen.value = true
+}
+
 function openEdit(p: any) {
   editing.value = p
+  sourceSubmission.value = null
   oldMediaUrls.value = [p.thumbnail_url, p.demo_url, ...(Array.isArray(p.screenshots) ? p.screenshots : [])].filter(Boolean) as string[]
   form.value = {
     nama: p.nama,
@@ -226,8 +260,20 @@ async function save() {
         if (!newUrls.includes(url)) await removeFromStorage(url)
       }
     } else {
-      const { error } = await client.from('projects').insert(payload)
+      const { data: created, error } = await client.from('projects').insert(payload).select('id').single()
       if (error) throw error
+      if (sourceSubmission.value) {
+        const { error: reviewError } = await client.from('project_submissions').update({
+          status: 'diterima',
+          project_id: created?.id ?? null,
+          reviewed_at: new Date().toISOString()
+        }).eq('id', sourceSubmission.value.id)
+        if (reviewError) {
+          toast.add({ title: 'Proyek tersimpan, status pengajuan gagal diubah', description: reviewError.message, color: 'error', icon: 'i-lucide-circle-x' })
+        }
+        sourceSubmission.value = null
+        await refreshSubmissions()
+      }
     }
     modalOpen.value = false
     await refresh()
@@ -236,6 +282,20 @@ async function save() {
   } finally {
     loading.value = false
   }
+}
+
+async function rejectSubmission(s: any) {
+  const { error } = await client.from('project_submissions').update({
+    status: 'ditolak',
+    reviewed_at: new Date().toISOString()
+  }).eq('id', s.id)
+  if (error) {
+    toast.add({ title: 'Gagal menolak pengajuan', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
+    return
+  }
+  toast.add({ title: 'Pengajuan ditolak', description: `Pengajuan dari ${s.pengaju_nama} tidak dipublikasikan.`, color: 'neutral', icon: 'i-lucide-inbox' })
+  await refreshSubmissions()
+  if (!submissions.value?.length) submissionsOpen.value = false
 }
 
 const deleteModalOpen = ref(false)
@@ -365,12 +425,22 @@ function removeScreenshot(i: number) {
 
 <template>
   <div>
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center justify-between gap-2 mb-4">
       <h2 class="text-lg font-semibold flex items-center gap-2">
         <UIcon name="i-lucide-folder-code" class="text-primary" />
         Kelola Proyek
       </h2>
-      <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
+      <div class="flex items-center gap-2">
+        <UButton
+          v-if="submissions?.length"
+          color="primary"
+          variant="subtle"
+          icon="i-lucide-inbox"
+          :label="`Pengajuan (${submissions.length})`"
+          @click="submissionsOpen = true"
+        />
+        <UButton label="Tambah" icon="i-lucide-plus" @click="openCreate" />
+      </div>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
@@ -565,6 +635,17 @@ function removeScreenshot(i: number) {
               <input ref="thumbInput" type="file" accept="image/*,.heic,.heif" class="hidden" @change="uploadThumb" />
             </div>
 
+            <div v-if="sourceSubmission?.media_urls?.length" class="p-3.5 rounded-xl bg-primary/5 border border-primary/20">
+              <p class="text-xs font-medium text-default">Media dari pengaju — periksa/unduh lalu unggah di atas atau di video demo:</p>
+              <div class="mt-2 flex flex-wrap gap-3 text-xs">
+                <template v-for="(url, i) in (sourceSubmission.media_urls || [])" :key="url">
+                  <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                  </a>
+                </template>
+              </div>
+            </div>
+
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <label class="block text-xs font-semibold text-muted uppercase tracking-wider">Screenshot Proyek (Opsional)</label>
@@ -671,6 +752,88 @@ function removeScreenshot(i: number) {
             <UButton variant="outline" color="neutral" label="Batal" size="md" class="rounded-xl px-4" @click="modalOpen = false" />
             <UButton :loading="loading" label="Simpan Proyek" color="primary" icon="i-lucide-check" size="md" class="rounded-xl px-5 shadow-sm" @click="save" />
           </div>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Antrean pengajuan proyek dari form publik -->
+    <UModal v-model:open="submissionsOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-2xl' }">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-4 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon name="i-lucide-inbox" class="text-xl" />
+              </div>
+              <div>
+                <h3 class="font-bold text-lg text-default leading-snug">Pengajuan Proyek</h3>
+                <p class="text-xs text-muted">{{ submissions?.length || 0 }} menunggu ditinjau</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="submissionsOpen = false" />
+          </div>
+
+          <UCard v-for="s in submissions" :key="s.id">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold wrap-anywhere">{{ s.nama }}</p>
+                <p class="text-xs text-muted mt-0.5">
+                  {{ s.pengaju_nama }} · {{ formatDateTime(s.created_at) }}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <UBadge
+                  v-for="kategori in projectKategoris(s.kategori)"
+                  :key="kategori"
+                  :label="projectKategoriLabel(kategori)"
+                  variant="outline"
+                  size="xs"
+                />
+              </div>
+            </div>
+
+            <p class="mt-3 text-sm text-default whitespace-pre-line">{{ s.deskripsi }}</p>
+            <div v-if="s.detail" class="mt-2 max-h-32 overflow-y-auto rounded-lg border border-default/30 bg-default/40 p-2.5 text-xs text-muted whitespace-pre-line">{{ s.detail }}</div>
+
+            <div v-if="s.teknologi?.length" class="mt-3 flex flex-wrap gap-1">
+              <UBadge v-for="t in s.teknologi" :key="t" :label="t" variant="subtle" color="neutral" size="xs" />
+            </div>
+            <p v-if="s.anggota?.length" class="mt-2 text-xs text-muted">
+              <span class="font-medium text-default">Tim:</span> {{ s.anggota.join(', ') }}
+            </p>
+            <p v-if="s.tanggal_selesai" class="mt-1 text-xs text-muted">
+              Selesai: {{ formatDateId(s.tanggal_selesai) }}
+            </p>
+
+            <div v-if="s.repo_url || s.website_url || s.demo_url" class="mt-2 flex flex-wrap gap-3 text-xs">
+              <a v-if="s.repo_url" :href="s.repo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                <UIcon name="i-lucide-github" /> Repository
+              </a>
+              <a v-if="s.website_url" :href="s.website_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                <UIcon name="i-lucide-globe" /> Website
+              </a>
+              <a v-if="s.demo_url" :href="s.demo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                <UIcon name="i-lucide-external-link" /> Live Demo
+              </a>
+            </div>
+
+            <div v-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-3 text-xs">
+              <template v-for="(url, i) in (s.media_urls || [])" :key="url">
+                <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                </a>
+              </template>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-default/30 pt-3">
+              <UButton size="sm" variant="ghost" color="error" icon="i-lucide-x" label="Tolak" @click="rejectSubmission(s)" />
+              <UButton size="sm" icon="i-lucide-folder-plus" label="Buat Proyek" @click="openCreateFromSubmission(s)" />
+            </div>
+          </UCard>
+
+          <UCard v-if="!submissions?.length" class="text-center py-6 text-sm text-muted">
+            Tidak ada pengajuan baru.
+          </UCard>
         </div>
       </template>
     </UModal>

@@ -20,7 +20,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <UModal :open="open" @update:open="emit('update:open', $event)">
+  <UModal :open="open" :ui="{ overlay: 'z-[60]', content: 'z-[60]' }" @update:open="emit('update:open', $event)">
     <template #content>
       <div class="p-6 sm:p-7 space-y-5 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl w-[calc(100vw-1rem)] max-w-lg">
         <div class="flex items-start gap-4">

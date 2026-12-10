@@ -4,11 +4,11 @@
 //  Nuxt‑4 menyediakan auto‑imports, tetapi TypeScript/Volar
 //  memerlukan deklarasi eksplisit agar diagnostics berfungsi.
 // ------------------------------------------------------------
-import { computed, ref, reactive } from 'vue'
+import { computed, ref, reactive, watch } from 'vue'
 import { useSeoMeta, useAsyncData } from '#app'
 import { UButton, UCard, UModal, UInput, USelect, UIcon } from '#components'
 import { useAvatarUpload } from '~/composables/useAvatarUpload'
-import { useGalleryUpload } from '~/composables/useGalleryUpload'
+import { compressImage, isImageFile, useGalleryUpload } from '~/composables/useGalleryUpload'
 
 useSeoMeta({ title: 'Kelola Anggota - Admin Magyasaka' })
 
@@ -245,13 +245,45 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const { upload: uploadAvatar, uploading: avatarUploading, error: avatarError } = useAvatarUpload()
 const { removeFromStorage } = useGalleryUpload()
 
+// Foto dinormalisasi dulu (HEIC + orientasi EXIF) sebelum masuk editor crop.
+const cropOpen = ref(false)
+const cropFile = ref<Blob | null>(null)
+const preparingPhoto = ref(false)
+const photoError = ref<string | null>(null)
+const photoUploadError = computed(() => photoError.value || avatarError.value)
+
 async function onPhotoChange(e: Event) {
   const target = e.target as HTMLInputElement
   const file = target.files?.[0]
-  if (!file) return
-  const url = await uploadAvatar(file)
-  if (url) form.foto_url = url
   target.value = ''
+  if (!file) return
+
+  preparingPhoto.value = true
+  photoError.value = null
+  avatarError.value = null
+  try {
+    if (!isImageFile(file)) throw new Error('File yang dipilih bukan gambar.')
+    const prepared = await compressImage(file, 2048, 0.9)
+    // Jangan buka editor bila modal anggota sudah ditutup saat foto diproses.
+    if (!modalOpen.value) return
+    cropFile.value = prepared
+    cropOpen.value = true
+  } catch (err) {
+    photoError.value = err instanceof Error ? err.message : 'Gagal menyiapkan foto'
+  } finally {
+    preparingPhoto.value = false
+  }
+}
+
+watch(cropOpen, (open) => {
+  if (!open) cropFile.value = null
+})
+
+async function applyCrop(blob: Blob) {
+  const url = await uploadAvatar(new File([blob], `avatar-${Date.now()}.webp`, { type: blob.type || 'image/webp' }))
+  if (!url) return
+  form.foto_url = url
+  cropOpen.value = false
 }
 
 // Hapus dari form saja. Batal = tidak ada yang berubah di database/storage;
@@ -412,16 +444,17 @@ function removePhoto() {
                 <div v-else class="w-20 h-20 rounded-full flex items-center justify-center font-display font-bold text-xl text-white bg-linear-to-br from-slate-500 to-slate-700 border-2 border-default/50">
                   {{ initials(form.nama) }}
                 </div>
-                <div v-if="avatarUploading" class="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                <div v-if="preparingPhoto || avatarUploading" class="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
                   <UIcon name="i-lucide-loader-circle" class="animate-spin text-white text-xl" />
                 </div>
               </div>
               <div class="flex flex-col gap-2">
-                <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onPhotoChange" />
-                <UButton label="Unggah Foto" icon="i-lucide-upload" size="xs" variant="outline" :loading="avatarUploading" :disabled="avatarUploading" @click="fileInput?.click()" />
+                <input ref="fileInput" type="file" accept="image/*,.heic,.heif" class="hidden" @change="onPhotoChange" />
+                <UButton label="Unggah Foto" icon="i-lucide-upload" size="xs" variant="outline" :loading="preparingPhoto || avatarUploading" :disabled="preparingPhoto || avatarUploading" @click="fileInput?.click()" />
                 <UButton v-if="form.foto_url" label="Hapus Foto" icon="i-lucide-trash-2" size="xs" variant="ghost" color="error" @click="removePhoto" />
-                <p v-if="avatarError" class="text-xs text-error">{{ avatarError }}</p>
-                <p v-else class="text-xs text-muted">JPG, PNG, atau HEIC</p>
+                <p v-if="photoUploadError" class="text-xs text-error">{{ photoUploadError }}</p>
+                <p v-else-if="preparingPhoto" class="text-xs text-muted">Menyiapkan pratinjau foto...</p>
+                <p v-else class="text-xs text-muted">JPG, PNG, atau HEIC. Atur crop sebelum diunggah.</p>
               </div>
             </div>
 
@@ -488,6 +521,14 @@ function removePhoto() {
       :description="deleteDesc"
       :loading="deleteLoading"
       @confirm="executeDelete"
+    />
+
+    <PhotoCropModal
+      v-model:open="cropOpen"
+      :file="cropFile"
+      :loading="avatarUploading"
+      :error="avatarError"
+      @apply="applyCrop"
     />
   </div>
 </template>

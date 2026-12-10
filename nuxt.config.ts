@@ -62,8 +62,11 @@ export default defineNuxtConfig({
     '/anggota/pengurus': { swr: 60 },
     '/galeri': { swr: 60 },
     '/galeri/**': { swr: 60 },
+    '/galeri/ajukan': { swr: false },
     '/proyek': { swr: 60 },
     '/proyek/**': { swr: 60 },
+    // Form pengajuan harus selalu segar, jangan disajikan dari cache SWR.
+    '/proyek/ajukan': { swr: false },
     '/pengumuman': { swr: 60 }
   },
 

@@ -91,12 +91,20 @@ const kategoriColors: Record<string, string> = {
 
 <template>
   <UContainer class="py-8">
-    <div class="mb-8">
-      <h1 class="text-2xl md:text-3xl font-bold flex items-center gap-2">
-        <UIcon name="i-lucide-folder-code" class="text-primary" />
-        Proyek Kelas
-      </h1>
-      <p class="text-muted mt-1">Karya dan proyek akademik mahasiswa Magyasaka</p>
+    <div class="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold flex items-center gap-2">
+          <UIcon name="i-lucide-folder-code" class="text-primary" />
+          Proyek Kelas
+        </h1>
+        <p class="text-muted mt-1">Karya dan proyek akademik mahasiswa Magyasaka</p>
+      </div>
+      <UButton
+        to="/proyek/ajukan"
+        icon="i-lucide-send"
+        label="Ajukan Proyek"
+        variant="outline"
+      />
     </div>
 
     <DataError v-if="error" @retry="refresh()" />

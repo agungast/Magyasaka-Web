@@ -27,6 +27,7 @@ const initials = computed(() =>
 
 // --- Detail anggota ---
 const detailOpen = ref(false)
+const photoOpen = ref(false)
 
 // --- Copy email ke clipboard ---
 const copied = ref(false)
@@ -140,12 +141,23 @@ const programStudiLabel = computed(() => (props.member.program_studi || '').trim
           <!-- Body -->
           <div class="space-y-4">
             <div class="flex items-center gap-3">
-              <img
+              <button
                 v-if="member.foto_url"
-                :src="member.foto_url"
-                :alt="member.nama"
-                class="w-16 h-16 rounded-full object-cover border-2 border-default/50"
+                type="button"
+                class="group relative shrink-0 cursor-zoom-in rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                title="Lihat foto profil"
+                :aria-label="`Lihat foto profil ${member.nama}`"
+                @click.stop="photoOpen = true"
               >
+                <img
+                  :src="member.foto_url"
+                  :alt="member.nama"
+                  class="w-16 h-16 rounded-full object-cover border-2 border-default/50 transition-all group-hover:border-primary/60 group-hover:brightness-90"
+                >
+                <span class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-elevated border border-default text-primary shadow-sm">
+                  <UIcon name="i-lucide-zoom-in" class="text-xs" />
+                </span>
+              </button>
               <div v-else class="w-16 h-16 rounded-full flex items-center justify-center font-display font-bold text-base text-white bg-linear-to-br from-slate-500 to-slate-700 border-2 border-default/50">
                 {{ initials }}
               </div>
@@ -195,5 +207,22 @@ const programStudiLabel = computed(() => (props.member.program_studi || '').trim
           </div>
         </div>
       </template>
+  </UModal>
+
+  <UModal v-model:open="photoOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
+    <template #content>
+      <div class="p-3 sm:p-4 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl">
+        <img
+          v-if="member.foto_url"
+          :src="member.foto_url"
+          :alt="`Foto profil ${member.nama}`"
+          class="mx-auto block h-auto max-h-[78vh] w-auto max-w-full rounded-xl object-contain"
+        >
+        <div class="flex items-center justify-between gap-3 pt-3">
+          <p class="min-w-0 truncate text-sm font-medium">{{ member.nama }}</p>
+          <UButton variant="outline" color="neutral" label="Tutup" size="sm" class="rounded-lg" @click="photoOpen = false" />
+        </div>
+      </div>
+    </template>
   </UModal>
 </template>

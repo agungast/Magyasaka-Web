@@ -94,6 +94,9 @@ function coverOf(album: any) {
         Galeri Kegiatan
       </h1>
       <p class="text-muted mt-1">Dokumentasi momen berharga angkatan Magyasaka</p>
+      <div class="mt-4">
+        <UButton to="/galeri/ajukan" label="Ajukan Galeri" icon="i-lucide-send" size="sm" />
+      </div>
     </div>
 
     <!-- Skeleton saat album sedang dimuat -->

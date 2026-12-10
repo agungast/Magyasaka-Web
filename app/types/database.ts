@@ -156,6 +156,35 @@ export interface Database {
           }
         ]
       }
+      galeri_submissions: {
+        Row: {
+          id: string
+          nama: string
+          deskripsi?: string | null
+          tanggal_kegiatan?: string | null
+          media_urls: string[]
+          pengaju_nama: string
+          status: 'pending' | 'diterima' | 'ditolak'
+          album_id?: string | null
+          catatan_admin?: string | null
+          created_at?: string | null
+          reviewed_at?: string | null
+        }
+        Insert: Partial<Database['public']['Tables']['galeri_submissions']['Row']> & {
+          nama: string
+          pengaju_nama: string
+        }
+        Update: Partial<Database['public']['Tables']['galeri_submissions']['Row']>
+        Relationships: [
+          {
+            foreignKeyName: 'galeri_submissions_album_id_fkey'
+            columns: ['album_id']
+            isOneToOne: false
+            referencedRelation: 'albums'
+            referencedColumns: ['id']
+          }
+        ]
+      }
       projects: {
         Row: {
           id: string
@@ -179,6 +208,44 @@ export interface Database {
         Insert: Partial<Database['public']['Tables']['projects']['Row']> & { nama: string; deskripsi: string; detail: string }
         Update: Partial<Database['public']['Tables']['projects']['Row']>
         Relationships: []
+      }
+      project_submissions: {
+        Row: {
+          id: string
+          nama: string
+          kategori: string[]
+          deskripsi: string
+          detail?: string | null
+          teknologi: string[]
+          anggota: string[]
+          repo_url?: string | null
+          website_url?: string | null
+          demo_url?: string | null
+          media_urls: string[]
+          tanggal_selesai?: string | null
+          pengaju_nama: string
+          pengaju_kontak?: string | null
+          status: 'pending' | 'diterima' | 'ditolak'
+          project_id?: string | null
+          catatan_admin?: string | null
+          created_at?: string | null
+          reviewed_at?: string | null
+        }
+        Insert: Partial<Database['public']['Tables']['project_submissions']['Row']> & {
+          nama: string
+          deskripsi: string
+          pengaju_nama: string
+        }
+        Update: Partial<Database['public']['Tables']['project_submissions']['Row']>
+        Relationships: [
+          {
+            foreignKeyName: 'project_submissions_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'projects'
+            referencedColumns: ['id']
+          }
+        ]
       }
     }
     Views: { [_ in never]: never }

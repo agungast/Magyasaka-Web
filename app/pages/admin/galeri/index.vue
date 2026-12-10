@@ -2,6 +2,7 @@
 
 import { useMediaQuery } from '@vueuse/core'
 import { useGalleryUpload, isMediaFile, isImageFile, isVideoFile, isVideoUrl, estimateCompressionTime, MAX_VIDEO_SIZE_MB, MAX_COMPRESSED_VIDEO_MB, validateFileSize, hashFile, type UploadItem } from '~/composables/useGalleryUpload'
+import { isHttpUrl } from '~/utils/url'
 
 useSeoMeta({ title: 'Kelola Galeri - Admin Magyasaka' })
 
@@ -9,6 +10,17 @@ const client = useSupabaseClient()
 const { data: albums, refresh } = useAsyncData('admin-albums', async () => {
   const { data, error } = await client.from('albums').select('*, photos(*)').order('tanggal_kegiatan', { ascending: false })
   if (error) throw error
+  return (data || []) as any[]
+})
+
+// Antrean pengajuan galeri; hanya yang masih pending yang ditampilkan.
+const { data: submissions, refresh: refreshSubmissions } = useAsyncData('admin-galeri-submissions', async () => {
+  const { data, error } = await client.from('galeri_submissions').select('*').eq('status', 'pending').order('created_at', { ascending: true })
+  if (error) {
+    // Jangan gagalkan seluruh halaman bila migration belum dijalankan.
+    console.error('Gagal memuat pengajuan galeri:', error.message)
+    return []
+  }
   return (data || []) as any[]
 })
 
@@ -106,6 +118,8 @@ const toast = useToast()
 
 const modalOpen = ref(false)
 const editing = ref<any>(null)
+const sourceSubmission = ref<any>(null)
+const submissionsOpen = ref(false)
 const form = ref({ nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false })
 const loading = ref(false)
 
@@ -124,13 +138,30 @@ function clearErrors() {
 
 function openCreate() {
   editing.value = null
+  sourceSubmission.value = null
   form.value = { nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false }
   clearErrors()
   modalOpen.value = true
 }
 
+// Isi form Tambah Album dari pengajuan publik; admin tetap melengkapi media.
+function openCreateFromSubmission(s: any) {
+  editing.value = null
+  sourceSubmission.value = s
+  form.value = {
+    nama: s.nama || '',
+    deskripsi: s.deskripsi || '',
+    tanggal_kegiatan: s.tanggal_kegiatan || '',
+    is_featured: false
+  }
+  clearErrors()
+  submissionsOpen.value = false
+  modalOpen.value = true
+}
+
 function openEdit(a: any) {
   editing.value = a
+  sourceSubmission.value = null
   form.value = {
     nama: a.nama || '',
     deskripsi: a.deskripsi || '',
@@ -167,8 +198,20 @@ async function save() {
       const { error } = await client.from('albums').update(payload as any).eq('id', editing.value.id)
       if (error) throw error
     } else {
-      const { error } = await client.from('albums').insert(payload as any)
+      const { data: created, error } = await client.from('albums').insert(payload as any).select('id').single()
       if (error) throw error
+      if (sourceSubmission.value) {
+        const { error: reviewError } = await client.from('galeri_submissions').update({
+          status: 'diterima',
+          album_id: created?.id ?? null,
+          reviewed_at: new Date().toISOString()
+        }).eq('id', sourceSubmission.value.id)
+        if (reviewError) {
+          toast.add({ title: 'Album tersimpan, status pengajuan gagal diubah', description: reviewError.message, color: 'error', icon: 'i-lucide-circle-x' })
+        }
+        sourceSubmission.value = null
+        await refreshSubmissions()
+      }
     }
     modalOpen.value = false
     await refresh()
@@ -177,6 +220,20 @@ async function save() {
   } finally {
     loading.value = false
   }
+}
+
+async function rejectSubmission(s: any) {
+  const { error } = await client.from('galeri_submissions').update({
+    status: 'ditolak',
+    reviewed_at: new Date().toISOString()
+  }).eq('id', s.id)
+  if (error) {
+    toast.add({ title: 'Gagal menolak pengajuan', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
+    return
+  }
+  toast.add({ title: 'Pengajuan ditolak', description: `Pengajuan dari ${s.pengaju_nama} tidak dipublikasikan.`, color: 'neutral', icon: 'i-lucide-inbox' })
+  await refreshSubmissions()
+  if (!submissions.value?.length) submissionsOpen.value = false
 }
 
 const deleteModalOpen = ref(false)
@@ -225,10 +282,7 @@ function confirmDeletePhoto(p: any) {
     // kartu album, ambil albumnya dari data yang sudah dimuat.
     const album = albums.value?.find((a: any) => a.id === p.album_id)
     const { error } = await client.from('photos').delete().eq('id', p.id)
-    if (error) {
-      toast.add({ title: 'Gagal menghapus', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
-      return
-    }
+    if (error) throw error
     await removeFromStorage(p.url)
     if (album?.cover_url === p.url) {
       const sisa = (album.photos || []).filter((x: any) => x.id !== p.id && !isVideoUrl(x.url))
@@ -672,6 +726,20 @@ async function setCoverFromLightbox() {
 function closeLightbox() {
   lightboxOpen.value = false
 }
+// Hapus foto yang sedang dilihat; lightbox tetap terbuka ke foto berikutnya.
+function confirmDeleteFromLightbox() {
+  const photo = lightboxPhoto.value
+  if (!photo) return
+  confirmDeletePhoto(photo)
+  const remove = pendingDeleteAction!
+  pendingDeleteAction = async () => {
+    await remove()
+    lightboxAlbum.value = albums.value?.find((a: any) => a.id === lightboxAlbum.value?.id) || lightboxAlbum.value
+    lightboxPhotos.value = lightboxPhotos.value.filter((p: any) => p.id !== photo.id)
+    if (!lightboxPhotos.value.length) closeLightbox()
+    else if (lightboxIndex.value >= lightboxPhotos.value.length) lightboxIndex.value = lightboxPhotos.value.length - 1
+  }
+}
 function nextPhoto() {
   if (lightboxIndex.value < lightboxPhotos.value.length - 1) lightboxIndex.value++
 }
@@ -681,7 +749,7 @@ function prevPhoto() {
 
 if (import.meta.client) {
   useEventListener(document, 'keydown', (e: KeyboardEvent) => {
-    if (!lightboxOpen.value) return
+    if (!lightboxOpen.value || deleteModalOpen.value) return
     if (e.key === 'ArrowRight') nextPhoto()
     if (e.key === 'ArrowLeft') prevPhoto()
     if (e.key === 'Escape') closeLightbox()
@@ -696,7 +764,17 @@ if (import.meta.client) {
         <UIcon name="i-lucide-image" class="text-primary" />
         Kelola Galeri
       </h2>
-      <UButton label="Tambah Album" icon="i-lucide-plus" @click="openCreate" />
+      <div class="flex items-center gap-2">
+        <UButton
+          v-if="submissions?.length"
+          color="primary"
+          variant="subtle"
+          icon="i-lucide-inbox"
+          :label="`Pengajuan (${submissions.length})`"
+          @click="submissionsOpen = true"
+        />
+        <UButton label="Tambah Album" icon="i-lucide-plus" @click="openCreate" />
+      </div>
     </div>
 
     <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
@@ -950,6 +1028,17 @@ if (import.meta.client) {
               <DateTimeField v-model="form.tanggal_kegiatan" date-only side="top" placeholder="Pilih tanggal kegiatan" />
             </div>
 
+            <div v-if="sourceSubmission?.media_urls?.length" class="p-3.5 rounded-xl bg-primary/5 border border-primary/20">
+              <p class="text-xs font-medium text-default">Media dari pengaju — periksa/unduh lalu unggah foto/video; pilih cover setelah upload.</p>
+              <div class="mt-2 flex flex-wrap gap-3 text-xs">
+                <template v-for="(url, i) in (sourceSubmission.media_urls || [])" :key="url">
+                  <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                  </a>
+                </template>
+              </div>
+            </div>
+
             <div class="p-3.5 rounded-xl bg-default/40 border border-default/30">
               <label
                 class="flex items-center gap-3 text-sm select-none"
@@ -975,6 +1064,56 @@ if (import.meta.client) {
             <UButton variant="outline" color="neutral" label="Batal" size="md" class="rounded-xl px-4" @click="modalOpen = false" />
             <UButton :loading="loading" label="Simpan Album" color="primary" icon="i-lucide-check" size="md" class="rounded-xl px-5 shadow-sm" @click="save" />
           </div>
+        </div>
+      </template>
+    </UModal>
+
+    <!-- Antrean pengajuan galeri dari form publik -->
+    <UModal v-model:open="submissionsOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-2xl' }">
+      <template #content>
+        <div class="p-6 sm:p-7 space-y-4 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-default/30">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                <UIcon name="i-lucide-inbox" class="text-xl" />
+              </div>
+              <div>
+                <h3 class="font-bold text-lg text-default leading-snug">Pengajuan Galeri</h3>
+                <p class="text-xs text-muted">{{ submissions?.length || 0 }} menunggu ditinjau</p>
+              </div>
+            </div>
+            <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="submissionsOpen = false" />
+          </div>
+
+          <UCard v-for="s in submissions" :key="s.id">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold wrap-anywhere">{{ s.nama }}</p>
+                <p class="text-xs text-muted mt-0.5">
+                  {{ s.pengaju_nama }}<span v-if="s.tanggal_kegiatan"> · {{ formatDate(s.tanggal_kegiatan) }}</span>
+                </p>
+              </div>
+            </div>
+
+            <p v-if="s.deskripsi" class="mt-3 text-sm text-default whitespace-pre-line">{{ s.deskripsi }}</p>
+
+            <div v-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-3 text-xs">
+              <template v-for="(url, i) in (s.media_urls || [])" :key="url">
+                <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                </a>
+              </template>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-default/30 pt-3">
+              <UButton size="sm" variant="ghost" color="error" icon="i-lucide-x" label="Tolak" @click="rejectSubmission(s)" />
+              <UButton size="sm" icon="i-lucide-folder-plus" label="Buat Album" @click="openCreateFromSubmission(s)" />
+            </div>
+          </UCard>
+
+          <UCard v-if="!submissions?.length" class="text-center py-6 text-sm text-muted">
+            Tidak ada pengajuan baru.
+          </UCard>
         </div>
       </template>
     </UModal>
@@ -1149,8 +1288,8 @@ if (import.meta.client) {
           {{ lightboxIndex + 1 }} / {{ lightboxPhotos.length }}
         </div>
 
-        <!-- Jadikan cover langsung dari lightbox -->
-        <div class="absolute bottom-16 right-4 z-10 sm:bottom-4">
+        <!-- Aksi cepat dari lightbox: jadikan cover atau hapus -->
+        <div class="absolute bottom-16 right-4 z-10 flex items-center gap-2 sm:bottom-4">
           <span
             v-if="lightboxPhoto && lightboxPhoto.url === lightboxAlbum?.cover_url"
             class="flex items-center gap-2 rounded-full bg-primary/30 text-white px-4 py-2.5 text-sm font-semibold"
@@ -1169,6 +1308,16 @@ if (import.meta.client) {
             class="rounded-full shadow-lg"
             aria-label="Jadikan foto ini sebagai cover album"
             @click="setCoverFromLightbox"
+          />
+          <UButton
+            v-if="lightboxPhoto"
+            size="lg"
+            color="error"
+            icon="i-lucide-trash-2"
+            label="Hapus"
+            class="rounded-full shadow-lg"
+            aria-label="Hapus media ini dari album"
+            @click="confirmDeleteFromLightbox"
           />
         </div>
       </div>
