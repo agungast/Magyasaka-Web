@@ -69,7 +69,7 @@ async function submit() {
     return
   }
 
-  const invalidLinks = ([
+  const invalidLinks: string[] = ([
     ['repo_url', 'Repository'],
     ['website_url', 'Website'],
     ['demo_url', 'Live Demo']

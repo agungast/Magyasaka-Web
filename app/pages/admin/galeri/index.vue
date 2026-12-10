@@ -1033,7 +1033,7 @@ if (import.meta.client) {
               <div class="mt-2 flex flex-wrap gap-3 text-xs">
                 <template v-for="(url, i) in (sourceSubmission.media_urls || [])" :key="url">
                   <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
                   </a>
                 </template>
               </div>
@@ -1090,7 +1090,7 @@ if (import.meta.client) {
               <div class="min-w-0">
                 <p class="font-semibold wrap-anywhere">{{ s.nama }}</p>
                 <p class="text-xs text-muted mt-0.5">
-                  {{ s.pengaju_nama }}<span v-if="s.tanggal_kegiatan"> · {{ formatDate(s.tanggal_kegiatan) }}</span>
+                  {{ s.pengaju_nama }}<span v-if="s.tanggal_kegiatan"> · {{ formatDateId(s.tanggal_kegiatan) }}</span>
                 </p>
               </div>
             </div>
@@ -1100,7 +1100,7 @@ if (import.meta.client) {
             <div v-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-3 text-xs">
               <template v-for="(url, i) in (s.media_urls || [])" :key="url">
                 <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
                 </a>
               </template>
             </div>

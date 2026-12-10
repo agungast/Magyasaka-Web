@@ -45,6 +45,10 @@ const kategoriFilterOpts = [
   { label: 'Semua Kategori', value: 'semua' },
   ...kategoriOpts
 ]
+// Label kategori pengajuan dihitung di script agar vue-tsc tidak salah
+// menganggap pemanggilan fungsi import di template sebagai ref ('.value').
+const submissionKategoriLabels = (value?: string | string[] | null) =>
+  projectKategoris(value).map(k => ({ value: k, label: projectKategoriLabel(k) }))
 const highlightedOpts = [
   { label: 'Semua Status', value: 'semua' },
   { label: 'Unggulan: Ya', value: 'ya' },
@@ -640,7 +644,7 @@ function removeScreenshot(i: number) {
               <div class="mt-2 flex flex-wrap gap-3 text-xs">
                 <template v-for="(url, i) in (sourceSubmission.media_urls || [])" :key="url">
                   <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
                   </a>
                 </template>
               </div>
@@ -783,9 +787,9 @@ function removeScreenshot(i: number) {
               </div>
               <div class="flex flex-wrap gap-1">
                 <UBadge
-                  v-for="kategori in projectKategoris(s.kategori)"
-                  :key="kategori"
-                  :label="projectKategoriLabel(kategori)"
+                  v-for="item in submissionKategoriLabels(s.kategori)"
+                  :key="item.value"
+                  :label="item.label"
                   variant="outline"
                   size="xs"
                 />
@@ -820,7 +824,7 @@ function removeScreenshot(i: number) {
             <div v-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-3 text-xs">
               <template v-for="(url, i) in (s.media_urls || [])" :key="url">
                 <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ i + 1 }}
+                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
                 </a>
               </template>
             </div>
