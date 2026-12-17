@@ -120,6 +120,9 @@ const modalOpen = ref(false)
 const editing = ref<any>(null)
 const sourceSubmission = ref<any>(null)
 const submissionsOpen = ref(false)
+// Antrean pengajuan bisa panjang; tampilkan 5 per halaman.
+const { page: submissionPage, total: submissionTotal, pagedItems: pagedSubmissions } = usePagination(submissions, 5)
+watch(submissionsOpen, open => { if (open) submissionPage.value = 1 })
 const form = ref({ nama: '', deskripsi: '', tanggal_kegiatan: '', is_featured: false })
 const loading = ref(false)
 
@@ -209,6 +212,12 @@ async function save() {
         if (reviewError) {
           toast.add({ title: 'Album tersimpan, status pengajuan gagal diubah', description: reviewError.message, color: 'error', icon: 'i-lucide-circle-x' })
         }
+        toast.add({
+          title: 'Album dari pengajuan dibuat',
+          description: 'Buka album lalu unggah foto/video dari media pengaju.',
+          color: 'success',
+          icon: 'i-lucide-folder-check'
+        })
         sourceSubmission.value = null
         await refreshSubmissions()
       }
@@ -232,6 +241,33 @@ async function rejectSubmission(s: any) {
     return
   }
   toast.add({ title: 'Pengajuan ditolak', description: `Pengajuan dari ${s.pengaju_nama} tidak dipublikasikan.`, color: 'neutral', icon: 'i-lucide-inbox' })
+  await refreshSubmissions()
+  if (!submissions.value?.length) submissionsOpen.value = false
+}
+
+const albumNameById = (id?: string | null) =>
+  (albums.value || []).find((a: any) => a.id === id)?.nama || 'album yang dipilih'
+
+// Tutup pengajuan tanpa membuat album: media sudah diunduh dan akan
+// ditambahkan ke album yang sudah ada.
+async function markSubmissionDone(s: any) {
+  const { error } = await client.from('galeri_submissions').update({
+    status: 'diterima',
+    album_id: s.existing_album_id ?? null,
+    reviewed_at: new Date().toISOString()
+  }).eq('id', s.id)
+  if (error) {
+    toast.add({ title: 'Gagal menandai pengajuan', description: error.message, color: 'error', icon: 'i-lucide-circle-x' })
+    return
+  }
+  toast.add({
+    title: 'Pengajuan ditandai sudah',
+    description: s.existing_album_id
+      ? `Media dari ${s.pengaju_nama} siap ditambahkan ke album "${albumNameById(s.existing_album_id)}".`
+      : `Media dari ${s.pengaju_nama} siap ditambahkan ke album yang sudah ada.`,
+    color: 'success',
+    icon: 'i-lucide-check'
+  })
   await refreshSubmissions()
   if (!submissions.value?.length) submissionsOpen.value = false
 }
@@ -770,7 +806,7 @@ if (import.meta.client) {
           color="primary"
           variant="subtle"
           icon="i-lucide-inbox"
-          :label="`Pengajuan (${submissions.length})`"
+          :label="`Pengajuan Media (${submissions.length})`"
           @click="submissionsOpen = true"
         />
         <UButton label="Tambah Album" icon="i-lucide-plus" @click="openCreate" />
@@ -1028,12 +1064,16 @@ if (import.meta.client) {
               <DateTimeField v-model="form.tanggal_kegiatan" date-only side="top" placeholder="Pilih tanggal kegiatan" />
             </div>
 
-            <div v-if="sourceSubmission?.media_urls?.length" class="p-3.5 rounded-xl bg-primary/5 border border-primary/20">
-              <p class="text-xs font-medium text-default">Media dari pengaju — periksa/unduh lalu unggah foto/video; pilih cover setelah upload.</p>
-              <div class="mt-2 flex flex-wrap gap-3 text-xs">
+            <div v-if="sourceSubmission?.media_method === 'whatsapp'" class="p-3.5 rounded-xl bg-success/5 border border-success/20">
+              <p class="text-xs font-medium text-default">Media dikirim via WhatsApp ke Agung.</p>
+              <p class="mt-1 text-xs text-muted">Minta/terima file dari Agung, lalu unggah lewat tombol foto/video pada album setelah album ini tersimpan.</p>
+            </div>
+            <div v-else-if="sourceSubmission?.media_urls?.length" class="p-3.5 rounded-xl bg-primary/5 border border-primary/20">
+              <p class="text-xs font-medium text-default">Link Google Drive dari pengaju. Buka dan unduh dulu; setelah album tersimpan, unggah foto/video lewat tombol foto/video pada album.</p>
+              <div class="mt-2 flex flex-wrap gap-2 text-xs">
                 <template v-for="(url, i) in (sourceSubmission.media_urls || [])" :key="url">
-                  <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                    <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
+                  <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-md border border-default/40 bg-default/40 px-2 py-1 text-primary hover:underline">
+                    <UIcon name="i-lucide-hard-drive" /> Drive {{ Number(i) + 1 }}
                   </a>
                 </template>
               </div>
@@ -1078,42 +1118,59 @@ if (import.meta.client) {
                 <UIcon name="i-lucide-inbox" class="text-xl" />
               </div>
               <div>
-                <h3 class="font-bold text-lg text-default leading-snug">Pengajuan Galeri</h3>
+                <h3 class="font-bold text-lg text-default leading-snug">Pengajuan Media Galeri</h3>
                 <p class="text-xs text-muted">{{ submissions?.length || 0 }} menunggu ditinjau</p>
               </div>
             </div>
             <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="submissionsOpen = false" />
           </div>
 
-          <UCard v-for="s in submissions" :key="s.id">
+          <p class="text-xs text-muted rounded-xl border border-default/30 bg-default/40 p-3">
+            <span class="font-medium text-default">Buat Album</span> untuk media album baru.
+            <span class="font-medium text-default">Tandai Sudah</span> untuk media yang sudah diunduh dan ditambahkan ke album yang sudah ada; album tujuan pilihan pengaju tertera di kartu.
+          </p>
+
+          <UCard v-for="s in pagedSubmissions" :key="s.id">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-semibold wrap-anywhere">{{ s.nama }}</p>
                 <p class="text-xs text-muted mt-0.5">
                   {{ s.pengaju_nama }}<span v-if="s.tanggal_kegiatan"> · {{ formatDateId(s.tanggal_kegiatan) }}</span>
+                  <span v-if="s.media_method === 'whatsapp'"> · Media via WhatsApp</span>
+                  <span v-else-if="s.media_urls?.length"> · {{ s.media_urls.length }} link Drive</span>
                 </p>
               </div>
             </div>
 
             <p v-if="s.deskripsi" class="mt-3 text-sm text-default whitespace-pre-line">{{ s.deskripsi }}</p>
 
-            <div v-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-3 text-xs">
+            <div v-if="s.existing_album_id" class="mt-2 inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-1 text-xs text-primary">
+              <UIcon name="i-lucide-folder-input" /> Tambahkan ke album: {{ albumNameById(s.existing_album_id) }}
+            </div>
+
+            <div v-if="s.media_method === 'whatsapp'" class="mt-2 inline-flex items-center gap-1 rounded-md border border-success/30 bg-success/10 px-2 py-1 text-xs text-success">
+              <UIcon name="i-simple-icons-whatsapp" /> Media dikirim via WhatsApp ke Agung
+            </div>
+            <div v-else-if="s.media_urls?.length" class="mt-2 flex flex-wrap gap-2 text-xs">
               <template v-for="(url, i) in (s.media_urls || [])" :key="url">
-                <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
-                  <UIcon :name="isVideoUrl(url) ? 'i-lucide-video' : 'i-lucide-image'" /> Media {{ Number(i) + 1 }}
+                <a v-if="isHttpUrl(url)" :href="url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-md border border-default/40 bg-default/40 px-2 py-1 text-primary hover:underline">
+                  <UIcon name="i-lucide-hard-drive" /> Drive {{ Number(i) + 1 }}
                 </a>
               </template>
             </div>
 
             <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-default/30 pt-3">
               <UButton size="sm" variant="ghost" color="error" icon="i-lucide-x" label="Tolak" @click="rejectSubmission(s)" />
-              <UButton size="sm" icon="i-lucide-folder-plus" label="Buat Album" @click="openCreateFromSubmission(s)" />
+              <UButton size="sm" variant="soft" color="neutral" icon="i-lucide-check-check" label="Tandai Sudah" @click="markSubmissionDone(s)" />
+              <UButton v-if="!s.existing_album_id" size="sm" icon="i-lucide-folder-plus" label="Buat Album" @click="openCreateFromSubmission(s)" />
             </div>
           </UCard>
 
           <UCard v-if="!submissions?.length" class="text-center py-6 text-sm text-muted">
             Tidak ada pengajuan baru.
           </UCard>
+
+          <AdminPagination v-model:page="submissionPage" :items-per-page="5" :total="submissionTotal" />
         </div>
       </template>
     </UModal>

@@ -162,16 +162,20 @@ export interface Database {
           nama: string
           deskripsi?: string | null
           tanggal_kegiatan?: string | null
+          media_method: 'drive' | 'whatsapp'
           media_urls: string[]
           pengaju_nama: string
           status: 'pending' | 'diterima' | 'ditolak'
           album_id?: string | null
+          existing_album_id?: string | null
           catatan_admin?: string | null
           created_at?: string | null
           reviewed_at?: string | null
         }
         Insert: Partial<Database['public']['Tables']['galeri_submissions']['Row']> & {
           nama: string
+          media_method: 'drive' | 'whatsapp'
+          media_urls: string[]
           pengaju_nama: string
         }
         Update: Partial<Database['public']['Tables']['galeri_submissions']['Row']>
@@ -179,6 +183,13 @@ export interface Database {
           {
             foreignKeyName: 'galeri_submissions_album_id_fkey'
             columns: ['album_id']
+            isOneToOne: false
+            referencedRelation: 'albums'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'galeri_submissions_existing_album_id_fkey'
+            columns: ['existing_album_id']
             isOneToOne: false
             referencedRelation: 'albums'
             referencedColumns: ['id']

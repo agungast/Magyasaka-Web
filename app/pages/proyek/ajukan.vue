@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useSeoMeta } from '#app'
 import { projectKategoriOptions } from '~/utils/project'
 import { isHttpUrl } from '~/utils/url'
@@ -31,6 +31,7 @@ const form = ref(emptyForm())
 const loading = ref(false)
 const errorMsg = ref('')
 const submitted = ref(false)
+const confirmOpen = ref(false)
 
 const splitList = (value: string) => value.split(',').map(v => v.trim()).filter(Boolean)
 
@@ -43,9 +44,30 @@ function resetForm() {
   form.value = emptyForm()
   errorMsg.value = ''
   submitted.value = false
+  confirmOpen.value = false
 }
 
-async function submit() {
+// Ringkasan untuk konfirmasi sebelum kirim; baris kosong disembunyikan.
+const ringkasan = computed(() => {
+  const mediaCount = splitList(form.value.media_urls).length
+  return [
+    ['Nama Proyek', form.value.nama.trim()],
+    ['Kategori', form.value.kategori.join(', ')],
+    ['Deskripsi Singkat', form.value.deskripsi.trim()],
+    ['Deskripsi Lengkap', form.value.detail.trim()],
+    ['Teknologi / Stack', splitList(form.value.teknologi).join(', ')],
+    ['Anggota Tim', splitList(form.value.anggota).join(', ')],
+    ['Tanggal Selesai', formatDateId(form.value.tanggal_selesai)],
+    ['Repository', form.value.repo_url.trim()],
+    ['Website', form.value.website_url.trim()],
+    ['Live Demo', form.value.demo_url.trim()],
+    ['Media', mediaCount ? `${mediaCount} link` : 'Tidak ada — cover dibuat AI'],
+    ['Pengaju', form.value.pengaju_nama.trim()]
+  ].filter(([, value]) => value)
+})
+
+// Validasi dulu; data baru dikirim setelah pengaju menyetujui ringkasan.
+function submit() {
   if (loading.value) return
   errorMsg.value = ''
 
@@ -69,21 +91,26 @@ async function submit() {
     return
   }
 
+  const ringkas = (value: string) => {
+    const text = value.trim()
+    return JSON.stringify(text.length > 80 ? `${text.slice(0, 80)}…` : text)
+  }
   const invalidLinks: string[] = ([
     ['repo_url', 'Repository'],
     ['website_url', 'Website'],
     ['demo_url', 'Live Demo']
   ] as const)
     .filter(([key]) => form.value[key].trim() && !isHttpUrl(form.value[key]))
-    .map(([, label]) => label)
+    .map(([key, label]) => `${label} (${ringkas(form.value[key])})`)
   const mediaLinks = splitList(form.value.media_urls)
-  if (mediaLinks.some(url => !isHttpUrl(url))) invalidLinks.push('Media')
+  const invalidMedia = mediaLinks.find(url => !isHttpUrl(url))
+  if (invalidMedia) invalidLinks.push(`Media (${ringkas(invalidMedia)})`)
   if (mediaLinks.length > 10) {
     showError('Link media maksimal 10.')
     return
   }
   if (invalidLinks.length) {
-    showError(`Link harus diawali http:// atau https://: ${invalidLinks.join(', ')}.`)
+    showError(`Link belum valid pada field: ${invalidLinks.join(', ')}. Gunakan URL lengkap yang diawali http:// atau https://, contoh: https://contoh.com.`)
     return
   }
 
@@ -93,8 +120,14 @@ async function submit() {
     return
   }
 
+  confirmOpen.value = true
+}
+
+async function confirmSubmit() {
+  if (loading.value) return
   loading.value = true
   try {
+    const mediaLinks = splitList(form.value.media_urls)
     const { error } = await client.from('project_submissions').insert({
       nama: form.value.nama.trim(),
       kategori: form.value.kategori,
@@ -110,6 +143,7 @@ async function submit() {
       pengaju_nama: form.value.pengaju_nama.trim()
     })
     if (error) throw error
+    confirmOpen.value = false
     submitted.value = true
   } catch (e: any) {
     errorMsg.value = e?.message || 'Gagal mengirim pengajuan. Coba lagi.'
@@ -290,6 +324,44 @@ async function submit() {
           <UButton type="submit" :loading="loading" label="Kirim Pengajuan" icon="i-lucide-send" size="md" />
         </div>
       </form>
+
+      <UModal v-model:open="confirmOpen" :ui="{ content: 'w-[calc(100vw-1rem)] max-w-lg' }">
+        <template #content>
+          <div class="p-6 sm:p-7 space-y-4 bg-elevated/95 backdrop-blur-md rounded-2xl border border-default/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-default/30">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 shadow-sm">
+                  <UIcon name="i-lucide-clipboard-check" class="text-xl" />
+                </div>
+                <div>
+                  <h3 class="font-bold text-lg text-default leading-snug">Periksa Data Proyek</h3>
+                  <p class="text-xs text-muted">Belum terkirim sampai Anda menekan tombol kirim.</p>
+                </div>
+              </div>
+              <UButton variant="ghost" color="neutral" icon="i-lucide-x" size="xs" class="rounded-lg" @click="confirmOpen = false" />
+            </div>
+
+            <UAlert v-if="errorMsg" color="error" icon="i-lucide-alert-circle" :description="errorMsg" />
+
+            <dl class="space-y-2.5 text-sm">
+              <div v-for="[label, value] in ringkasan" :key="label" class="flex gap-3">
+                <dt class="w-28 sm:w-32 shrink-0 text-xs font-semibold uppercase tracking-wider text-muted">{{ label }}</dt>
+                <dd class="min-w-0 flex-1 text-default wrap-anywhere whitespace-pre-line">{{ value }}</dd>
+              </div>
+            </dl>
+
+            <p class="text-xs text-muted rounded-xl border border-default/30 bg-default/40 p-3">
+              Sudah yakin data di atas benar? Setelah terkirim, perubahan harus lewat pengurus.
+              Tekan <span class="font-medium text-default">Periksa Lagi</span> jika masih ingin mengedit.
+            </p>
+
+            <div class="flex flex-wrap justify-end gap-2 pt-1">
+              <UButton variant="outline" color="neutral" icon="i-lucide-pencil" label="Periksa Lagi" @click="confirmOpen = false" />
+              <UButton :loading="loading" icon="i-lucide-send" label="Ya, Kirim Pengajuan" @click="confirmSubmit" />
+            </div>
+          </div>
+        </template>
+      </UModal>
     </div>
   </UContainer>
 </template>
