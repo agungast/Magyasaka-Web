@@ -16,3 +16,14 @@ export function isPengurusEmail(email: string | null | undefined): boolean {
   if (!email) return false
   return Object.prototype.hasOwnProperty.call(namaPengurus, email.trim().toLowerCase())
 }
+
+// Harus sama dengan public.is_bendahara() di supabase/migration_kas.sql.
+const bendaharaEmails = new Set([
+  'bendahara1@magyasaka.co.id',
+  'bendahara2@magyasaka.co.id'
+])
+
+export function isBendaharaEmail(email: string | null | undefined): boolean {
+  if (!email) return false
+  return bendaharaEmails.has(email.trim().toLowerCase())
+}

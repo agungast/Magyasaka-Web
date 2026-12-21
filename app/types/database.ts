@@ -196,6 +196,26 @@ export interface Database {
           }
         ]
       }
+      kas_transactions: {
+        Row: {
+          id: string
+          tanggal: string
+          tipe: 'masuk' | 'keluar'
+          kategori: string
+          keterangan: string
+          nominal: number
+          created_at?: string | null
+        }
+        Insert: Partial<Database['public']['Tables']['kas_transactions']['Row']> & {
+          tanggal: string
+          tipe: 'masuk' | 'keluar'
+          kategori: string
+          keterangan: string
+          nominal: number
+        }
+        Update: Partial<Database['public']['Tables']['kas_transactions']['Row']>
+        Relationships: []
+      }
       projects: {
         Row: {
           id: string
