@@ -69,8 +69,7 @@ const navItems = [
   { label: 'Tugas', to: '/tugas', icon: 'i-lucide-clipboard-list' },
   { label: 'Anggota', to: '/anggota', icon: 'i-lucide-users' },
   { label: 'Galeri', to: '/galeri', icon: 'i-lucide-image' },
-  { label: 'Proyek', to: '/proyek', icon: 'i-lucide-folder-code' },
-  { label: 'Kas', to: '/kas', icon: 'i-lucide-wallet' }
+  { label: 'Proyek', to: '/proyek', icon: 'i-lucide-folder-code' }
 ]
 
 const categoryIcons: Record<string, string> = {

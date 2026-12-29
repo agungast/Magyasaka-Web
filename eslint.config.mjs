@@ -57,7 +57,8 @@ export default withNuxt(
   },
   {
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // Data Supabase masih dinamis; tipe longgar dipakai sengaja sampai skema diketik penuh.
+      '@typescript-eslint/no-explicit-any': 'off',
       'vue/multi-word-component-names': 'off'
     }
   }

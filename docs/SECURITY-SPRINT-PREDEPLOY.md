@@ -1,4 +1,5 @@
-﻿# Security Sprint Pre-Deploy
+﻿
+# Security Sprint Pre-Deploy
 
 Tanggal: 2026-12-21  
 Target: `development` -> `main`/production (`D:\File Kuliah\Semester 7\Magyasaka_Web`)  
@@ -9,13 +10,13 @@ Status audit: **parsial** (lead dari pembacaan kode, bukan exploit yang dijalank
 - [x] Unit `u019` ditutup oleh user: sudah direview/dieksekusi di SQL Editor Supabase (tetap pastikan review manual `storage_policies.sql`).
 - [x] Unit `u006` diabaikan: `.github/skills/impeccable/scripts/live-browser.js` (tooling UI skill, bukan kode aplikasi).
 - [x] Second check temuan: **selesai** (check-001, 8 temuan; DeepSeek free; 1 confirmed, 7 refuted; merge ke `report/findings.json`).
-- [x] Cross-unit pass: **selesai** (x001; 3 temuan baru + 1 unresolved; merge `cross-unit/cross-unit.json`). Second check 3 temuan baru dijalankan (`cross-unit-check-replies/c001.txt`): X-dcbdcc3183 refuted (tergantung config auth dashboard), X-d4747e2f32 confirmed-low residual (rate limit masih in-memory per instance; XFF sudah diperbaiki), X-ea55f4dfbb refuted (body cap aktual + batas panjang item sudah diperbaiki).
+- [x] Cross-unit pass: **selesai** (x001; 3 temuan baru + 1 unresolved; merge `cross-unit/cross-unit.json`. Second check 3 temuan baru belum dijalankan).
 - [x] Dependency reachability: **selesai** (x001, 29 klaim advisories dinilai `no-defect` untuk jalur kode terpasang/terpakai; merge `deps-check/cross-unit.json`).
 - [x] History lens: **selesai** (h001; 0 temuan baru, 1 kandidat `unresolved`: bucket `avatars`/`projects` ada di migration tapi policy legacy-nya tidak ada di repo; `history/cross-unit.json`).
 - [x] Variant search: **selesai** (v001, 4 resolusi `no-defect`; 0 temuan baru. Residual defense-in-depth: sink link di `app/pages/proyek/[id].vue` untuk data legacy belum `isHttpUrl`; `variants/cross-unit.json`).
 - [x] Chain step: tidak applicable (0 primitive dari second check).
 - [x] Scan dependency: 32 advisories OSV (`deps/deps.json`), triage reachability selesai (`deps-check/cross-unit.json`).
-- [x] Final report: digenerate ulang (`FINAL-REPORT.md`, `final.json`). Gap tersisa dicatat/diterima: 2 unit tidak direview (u006 diabaikan, u019 ditutup manual user); config Supabase dashboard (public sign-up/email confirmation, policy bucket non-gallery) dikonfirmasi user.
+- [x] Final report: digenerate ulang (`FINAL-REPORT.md`, `final.json`). Gap: 2 unit tidak direview (u006 diabaikan, u019 ditutup manual user), 3 temuan cross-unit belum second-check.
 
 ## Sprint 0 â€” Blocker deploy (kerjakan dulu)
 - [x] **S0-1 [High] F-722b3bb012 â€” Stored XSS via URL submission proyek**
@@ -58,7 +59,7 @@ Status audit: **parsial** (lead dari pembacaan kode, bukan exploit yang dijalank
   - Aksi: pindah insert proyek & galeri ke server route `POST /api/public/project-submissions` dan `/api/public/galeri-submissions` (service role) dengan validasi server, honeypot server-side, batas ukuran body, dan rate limit 5 request/10 menit per IP. Kode: `server/api/public/*-submissions.post.ts`, `server/utils/{submissionValidation,rateLimit}.ts`, form `app/pages/{proyek,galeri}/ajukan.vue`. SQL: `supabase/fix_public_submission_inserts.sql` mencabut policy/grant INSERT anon+authenticated. OK.
   - Verifikasi: unit test validasi & rate limiter lulus (53 test), `pnpm typecheck` & `pnpm lint` lulus. Burst runtime belum diuji (butuh SQL + env). OK.
   - **Sudah dijalankan di Supabase SQL Editor (konfirmasi user):** `supabase/fix_public_submission_inserts.sql`.
-  - **Sudah diset di environment deploy (konfirmasi user):** `SUPABASE_SERVICE_KEY` (service role). Rate limit in-memory per instance (`shortcut:` di `server/utils/rateLimit.ts`); ganti ke penyimpanan bersama bila multi-instance.
+  - **Perlu diset di environment deploy (server-only):** `SUPABASE_SERVICE_KEY` (service role). Tanpa ini route pengajuan gagal 500. Rate limit in-memory per instance (`shortcut:` di `server/utils/rateLimit.ts`); ganti ke penyimpanan bersama bila multi-instance.
   - Hardening lanjutan: IP rate limit tidak lagi percaya `X-Forwarded-For` dari klien; body dibaca sebagai raw dan dibatasi ukuran aktual; validasi server membatasi panjang tiap item `teknologi`/`anggota`. OK (`pnpm test` 53 lulus, `pnpm typecheck` lulus). Catatan: counter masih in-memory per instance.
   - Verifikasi: burst insert ditolak setelah ambang.
 
@@ -82,13 +83,11 @@ Status audit: **parsial** (lead dari pembacaan kode, bukan exploit yang dijalank
   - Verifikasi: request tidak memicu full-table scan; response tetap benar.
 
 ## Sprint 3 â€” Dependency & tutup gap audit
-- [x] **S3-1** Triage 32 advisories OSV (`D:\security-audit\Magyasaka_Web\run-1\deps\deps.json`) selesai via dependency reachability pass: 29 klaim dinilai `no-defect` untuk jalur kode terpasang/terpakai (lihat `deps-check/cross-unit.json`). Tidak ada temuan reachable baru; upgrade dependency tetap bisa dijadwalkan terpisah.
+- [ ] **S3-1** Triage 32 advisories OSV (`D:\security-audit\Magyasaka_Web\run-1\deps\deps.json`); prioritaskan paket di jalur auth/crypto (`jose`, `iron-webcrypto`) dan paket dengan path reachable.
 - [x] **S3-2** Jalankan ulang audit untuk menutup gap: history/variant/cross-unit/dependency reachability/second-check utama selesai (model `opencode/deepseek-v4.1-flash-free`). Sisa: second check 3 temuan cross-unit baru, 2 unit tidak direview (`u006` diabaikan, `u019` ditutup manual user), dan verifikasi config Supabase (public sign-up/email confirmation, policy bucket non-gallery) di dashboard.
 
 ## Definition of Done
-- [x] Patch kecil per item (tanpa refactor besar).
-- [x] Ada verifikasi kasus negatif runtime/live (unit test negatif sudah ada: URL jahat, honeypot, validasi, rate limit; runtime/live dikonfirmasi user oke).
-- [x] Gap `storage_policies.sql` direview.
-- [x] Audit gap ditutup/risiko diterima tertulis sebelum deploy production (sisa config dashboard dicatat; deploy dikonfirmasi user lanjut).
-
-
+- [ ] Patch kecil per item (tanpa refactor besar).
+- [ ] Ada verifikasi kasus negatif (input jahat/role tidak berhak/rate burst).
+- [ ] Gap `storage_policies.sql` direview.
+- [ ] Audit gap ditutup atau risiko diterima tertulis sebelum deploy production.

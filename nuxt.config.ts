@@ -67,7 +67,10 @@ export default defineNuxtConfig({
     '/proyek/**': { swr: 60 },
     // Form pengajuan harus selalu segar, jangan disajikan dari cache SWR.
     '/proyek/ajukan': { swr: false },
-    '/pengumuman': { swr: 60 }
+    '/pengumuman': { swr: 60 },
+    // Fitur kas disembunyikan sementara dari publik maupun panel bendahara.
+    '/kas': { redirect: '/' },
+    '/admin/kas': { redirect: '/admin' }
   },
 
   runtimeConfig: {

@@ -3,7 +3,7 @@ import { useSeoMeta } from '#app'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSupabaseUser } from '#imports'
-import { isBendaharaEmail, namaPengurus } from '~/utils/pengurus'
+import { namaPengurus } from '~/utils/pengurus'
 
 declare const definePageMeta: (meta: any) => void
 
@@ -28,23 +28,17 @@ const namaLogin = computed(() => {
   return email ? namaPengurus[email] ?? email : null
 })
 
-const menuItems = computed(() => {
-  const items = [
-    { label: 'Dashboard', to: '/admin', icon: 'i-lucide-layout-dashboard' },
-    { label: 'Pengumuman', to: '/admin/pengumuman', icon: 'i-lucide-megaphone' },
-    { label: 'Jadwal', to: '/admin/jadwal', icon: 'i-lucide-calendar' },
-    { label: 'Tugas & Ujian', to: '/admin/tugas', icon: 'i-lucide-clipboard-list' },
-    { label: 'Anggota', to: '/admin/anggota', icon: 'i-lucide-users' },
-    { label: 'Pengurus', to: '/admin/pengurus', icon: 'i-lucide-shield' },
-    { label: 'Galeri', to: '/admin/galeri', icon: 'i-lucide-image' },
-    { label: 'Semester', to: '/admin/semester', icon: 'i-lucide-calendar-days' },
-    { label: 'Proyek', to: '/admin/proyek', icon: 'i-lucide-folder-code' }
-  ]
-  if (isBendaharaEmail(user.value?.email)) {
-    items.push({ label: 'Kas', to: '/admin/kas', icon: 'i-lucide-wallet' })
-  }
-  return items
-})
+const menuItems = computed(() => [
+  { label: 'Dashboard', to: '/admin', icon: 'i-lucide-layout-dashboard' },
+  { label: 'Pengumuman', to: '/admin/pengumuman', icon: 'i-lucide-megaphone' },
+  { label: 'Jadwal', to: '/admin/jadwal', icon: 'i-lucide-calendar' },
+  { label: 'Tugas & Ujian', to: '/admin/tugas', icon: 'i-lucide-clipboard-list' },
+  { label: 'Anggota', to: '/admin/anggota', icon: 'i-lucide-users' },
+  { label: 'Pengurus', to: '/admin/pengurus', icon: 'i-lucide-shield' },
+  { label: 'Galeri', to: '/admin/galeri', icon: 'i-lucide-image' },
+  { label: 'Semester', to: '/admin/semester', icon: 'i-lucide-calendar-days' },
+  { label: 'Proyek', to: '/admin/proyek', icon: 'i-lucide-folder-code' }
+])
 </script>
 
 <template>
