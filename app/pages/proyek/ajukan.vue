@@ -9,8 +9,6 @@ useSeoMeta({
   description: 'Kirim usulan karya proyek untuk ditinjau pengurus Magyasaka.'
 })
 
-const client = useSupabaseClient()
-
 const emptyForm = () => ({
   nama: '',
   kategori: [] as string[],
@@ -128,25 +126,28 @@ async function confirmSubmit() {
   loading.value = true
   try {
     const mediaLinks = splitList(form.value.media_urls)
-    const { error } = await client.from('project_submissions').insert({
-      nama: form.value.nama.trim(),
-      kategori: form.value.kategori,
-      deskripsi: form.value.deskripsi.trim(),
-      detail: form.value.detail.trim() || null,
-      teknologi: splitList(form.value.teknologi),
-      anggota: splitList(form.value.anggota),
-      repo_url: form.value.repo_url.trim() || null,
-      website_url: form.value.website_url.trim() || null,
-      demo_url: form.value.demo_url.trim() || null,
-      media_urls: mediaLinks,
-      tanggal_selesai: form.value.tanggal_selesai || null,
-      pengaju_nama: form.value.pengaju_nama.trim()
+    await $fetch('/api/public/project-submissions', {
+      method: 'POST',
+      body: {
+        nama: form.value.nama.trim(),
+        kategori: form.value.kategori,
+        deskripsi: form.value.deskripsi.trim(),
+        detail: form.value.detail.trim() || null,
+        teknologi: splitList(form.value.teknologi),
+        anggota: splitList(form.value.anggota),
+        repo_url: form.value.repo_url.trim() || null,
+        website_url: form.value.website_url.trim() || null,
+        demo_url: form.value.demo_url.trim() || null,
+        media_urls: mediaLinks,
+        tanggal_selesai: form.value.tanggal_selesai || null,
+        pengaju_nama: form.value.pengaju_nama.trim(),
+        website: form.value.website
+      }
     })
-    if (error) throw error
     confirmOpen.value = false
     submitted.value = true
   } catch (e: any) {
-    errorMsg.value = e?.message || 'Gagal mengirim pengajuan. Coba lagi.'
+    errorMsg.value = e?.data?.statusMessage || e?.data?.message || 'Gagal mengirim pengajuan. Coba lagi.'
   } finally {
     loading.value = false
   }

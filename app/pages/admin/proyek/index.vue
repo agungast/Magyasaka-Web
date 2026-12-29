@@ -19,7 +19,12 @@ const { data: items, refresh } = useAsyncData('admin-projects', async () => {
 
 // Antrean pengajuan publik; hanya yang masih pending yang ditampilkan.
 const { data: submissions, refresh: refreshSubmissions } = useAsyncData('admin-project-submissions', async () => {
-  const { data, error } = await client.from('project_submissions').select('*').eq('status', 'pending').order('created_at', { ascending: true })
+  const { data, error } = await client
+    .from('project_submissions')
+    .select('id, nama, kategori, deskripsi, detail, teknologi, anggota, repo_url, website_url, demo_url, media_urls, tanggal_selesai, pengaju_nama, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .range(0, 99)
   if (error) {
     // Jangan gagalkan seluruh halaman proyek bila migration belum dijalankan.
     console.error('Gagal memuat pengajuan proyek:', error.message)
@@ -261,7 +266,7 @@ async function save() {
       if (error) throw error
       const newUrls = [payload.thumbnail_url, payload.demo_url, ...payload.screenshots].filter(Boolean) as string[]
       for (const url of oldMediaUrls.value) {
-        if (!newUrls.includes(url)) await removeFromStorage(url)
+        if (!newUrls.includes(url)) await removeFromStorage(url, 'projects/')
       }
     } else {
       const { data: created, error } = await client.from('projects').insert(payload).select('id').single()
@@ -314,9 +319,9 @@ function confirmDelete(p: any) {
   pendingDeleteAction = async () => {
     const { error } = await client.from('projects').delete().eq('id', p.id)
     if (error) throw error
-    if (p.thumbnail_url) await removeFromStorage(p.thumbnail_url)
-    if (p.demo_url) await removeFromStorage(p.demo_url)
-    for (const url of p.screenshots || []) await removeFromStorage(url)
+    if (p.thumbnail_url) await removeFromStorage(p.thumbnail_url, 'projects/')
+    if (p.demo_url) await removeFromStorage(p.demo_url, 'projects/')
+    for (const url of p.screenshots || []) await removeFromStorage(url, 'projects/')
     selectedIds.value = omitKey(selectedIds.value, p.id)
     await refresh()
   }
@@ -335,7 +340,7 @@ function confirmBulkDelete() {
   pendingDeleteAction = async () => {
     const { error } = await client.from('projects').delete().in('id', ids)
     if (error) throw error
-    for (const url of mediaUrls) await removeFromStorage(url)
+    for (const url of mediaUrls) await removeFromStorage(url, 'projects/')
     clearSelection()
     await refresh()
   }
@@ -809,14 +814,14 @@ function removeScreenshot(i: number) {
               Selesai: {{ formatDateId(s.tanggal_selesai) }}
             </p>
 
-            <div v-if="s.repo_url || s.website_url || s.demo_url" class="mt-2 flex flex-wrap gap-3 text-xs">
-              <a v-if="s.repo_url" :href="s.repo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+            <div v-if="(s.repo_url && isHttpUrl(s.repo_url)) || (s.website_url && isHttpUrl(s.website_url)) || (s.demo_url && isHttpUrl(s.demo_url))" class="mt-2 flex flex-wrap gap-3 text-xs">
+              <a v-if="isHttpUrl(s.repo_url)" :href="s.repo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
                 <UIcon name="i-lucide-github" /> Repository
               </a>
-              <a v-if="s.website_url" :href="s.website_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+              <a v-if="isHttpUrl(s.website_url)" :href="s.website_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
                 <UIcon name="i-lucide-globe" /> Website
               </a>
-              <a v-if="s.demo_url" :href="s.demo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
+              <a v-if="isHttpUrl(s.demo_url)" :href="s.demo_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-primary hover:underline">
                 <UIcon name="i-lucide-external-link" /> Live Demo
               </a>
             </div>

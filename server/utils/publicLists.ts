@@ -1,6 +1,6 @@
 // Filter & pagination untuk endpoint daftar publik.
-// shortcut: baris difilter di memori server; pindah ke .range()/RPC kalau
-// suatu saat data kelas mencapai ribuan baris.
+// Filter dan .range() dijalankan di Supabase; helper di sini hanya parsing
+// halaman, pola pencarian yang aman, dan clamp halaman setelah count.
 import { effectiveDate, isPastDue } from '../../app/utils/date'
 import { projectKategoris } from '../../app/utils/project'
 
@@ -61,4 +61,41 @@ export function splitFeatured<T extends { id: string }>(items: T[], isFeatured: 
   const featured = items.filter(isFeatured).slice(0, limit)
   const shown = new Set(featured.map(item => item.id))
   return { featured, rest: items.filter(item => !shown.has(item.id)) }
+}
+
+export function pageOf(value: unknown): number {
+  const n = Math.floor(Number(value))
+  return Number.isFinite(n) && n > 0 ? n : 1
+}
+
+// Pola ILIKE untuk query PostgREST; buang karakter pemisah filter agar tidak bisa mengubah query.
+export function safeSearchPattern(value: unknown): string {
+  const q = String(value ?? '').trim().slice(0, 100).replace(/[\\%*_",()]/g, ' ').replace(/\s+/g, ' ').trim()
+  return q ? `%${q}%` : ''
+}
+
+type PageResponse<T> = {
+  data: T[] | null
+  count?: number | null
+  error: unknown
+}
+
+export async function fetchBoundedPage<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<PageResponse<T>>,
+  page: unknown,
+  perPage: number
+) {
+  let current = pageOf(page)
+  const first = await fetchPage((current - 1) * perPage, current * perPage - 1)
+  if (first.error) return { items: [] as T[], total: 0, page: current, error: first.error }
+
+  const total = first.count ?? 0
+  const maxPage = Math.max(1, Math.ceil(total / perPage))
+  if (current > maxPage) {
+    current = maxPage
+    const retry = await fetchPage((current - 1) * perPage, current * perPage - 1)
+    if (retry.error) return { items: [] as T[], total, page: current, error: retry.error }
+    return { items: retry.data ?? [], total, page: current, error: null }
+  }
+  return { items: first.data ?? [], total, page: current, error: null }
 }

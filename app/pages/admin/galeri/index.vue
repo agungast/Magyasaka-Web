@@ -14,8 +14,15 @@ const { data: albums, refresh } = useAsyncData('admin-albums', async () => {
 })
 
 // Antrean pengajuan galeri; hanya yang masih pending yang ditampilkan.
+// Dibatasi 100 baris tertua + kolom eksplisit agar halaman admin tetap ringan.
+const SUBMISSION_QUEUE_LIMIT = 100
 const { data: submissions, refresh: refreshSubmissions } = useAsyncData('admin-galeri-submissions', async () => {
-  const { data, error } = await client.from('galeri_submissions').select('*').eq('status', 'pending').order('created_at', { ascending: true })
+  const { data, error } = await client
+    .from('galeri_submissions')
+    .select('id, nama, deskripsi, tanggal_kegiatan, media_method, media_urls, pengaju_nama, existing_album_id, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .range(0, SUBMISSION_QUEUE_LIMIT - 1)
   if (error) {
     // Jangan gagalkan seluruh halaman bila migration belum dijalankan.
     console.error('Gagal memuat pengajuan galeri:', error.message)
@@ -282,7 +289,7 @@ function confirmDeleteAlbum(a: any) {
   deleteTitle.value = 'Hapus Album Galeri'
   deleteDesc.value = `Apakah Anda yakin ingin menghapus album "${a.nama}" beserta seluruh foto di dalamnya? Tindakan ini bersifat permanen.`
   pendingDeleteAction = async () => {
-    for (const p of a.photos || []) await removeFromStorage(p.url)
+    for (const p of a.photos || []) await removeFromStorage(p.url, `${a.id}/`)
     const { error } = await client.from('albums').delete().eq('id', a.id)
     if (error) throw error
     selectedAlbumIds.value = omitKey(selectedAlbumIds.value, a.id)
@@ -295,13 +302,14 @@ function confirmBulkDeleteAlbums() {
   const ids = Object.keys(selectedAlbumIds.value)
   if (!ids.length) return
   const albumsToDelete = (albums.value || []).filter((a: any) => ids.includes(a.id))
-  const photoUrls = albumsToDelete
-    .flatMap((a: any) => (a.photos || []).map((p: any) => p.url))
-    .filter(Boolean) as string[]
   deleteTitle.value = 'Hapus Album Terpilih'
   deleteDesc.value = `Apakah Anda yakin ingin menghapus ${ids.length} album yang dipilih beserta seluruh foto di dalamnya? Tindakan ini bersifat permanen.`
   pendingDeleteAction = async () => {
-    for (const url of photoUrls) await removeFromStorage(url)
+    for (const a of albumsToDelete) {
+      for (const p of a.photos || []) {
+        if (p.url) await removeFromStorage(p.url, `${a.id}/`)
+      }
+    }
     const { error } = await client.from('albums').delete().in('id', ids)
     if (error) throw error
     clearAlbumSelection()
@@ -319,7 +327,7 @@ function confirmDeletePhoto(p: any) {
     const album = albums.value?.find((a: any) => a.id === p.album_id)
     const { error } = await client.from('photos').delete().eq('id', p.id)
     if (error) throw error
-    await removeFromStorage(p.url)
+    await removeFromStorage(p.url, `${p.album_id}/`)
     if (album?.cover_url === p.url) {
       const sisa = (album.photos || []).filter((x: any) => x.id !== p.id && !isVideoUrl(x.url))
       const { error: coverError } = await client.from('albums')
@@ -485,7 +493,7 @@ function confirmBulkDelete(album: any) {
     try {
       const { error } = await client.from('photos').delete().in('id', ids)
       if (error) throw error
-      await Promise.all(photos.map((p: any) => removeFromStorage(p.url)))
+      await Promise.all(photos.map((p: any) => removeFromStorage(p.url, `${album.id}/`)))
       const deletedUrls = new Set(photos.map((p: any) => p.url))
       if (deletedUrls.has(album.cover_url)) {
         const sisa = (album.photos || []).filter((p: any) => !ids.includes(p.id) && !isVideoUrl(p.url))

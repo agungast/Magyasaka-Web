@@ -15,7 +15,7 @@ useSeoMeta({ title: 'Kelola Anggota - Admin Magyasaka' })
 const client = useSupabaseClient()
 const toast = useToast()
 const { data: items, refresh } = await useAsyncData('admin-members', async () => {
-  const { data, error } = await client.from('members').select('*').order('nim')
+  const { data, error } = await (client.rpc as any)('get_members_admin')
   if (error) throw error
   return (data || []) as any[]
 })
@@ -125,7 +125,7 @@ async function save() {
       if (error) throw error
       // File lama dihapus hanya setelah perubahan berhasil disimpan.
       if (oldFotoUrl.value && payload.foto_url !== oldFotoUrl.value) {
-        await removeFromStorage(oldFotoUrl.value)
+        await removeFromStorage(oldFotoUrl.value, 'members/')
       }
     } else {
       const { error } = await (client.from('members') as any).insert(payload)

@@ -19,7 +19,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 AS $$
-  SELECT coalesce(auth.jwt()->>'email', '') IN (
+  SELECT lower(coalesce(auth.jwt()->>'email', '')) IN (
     -- Daftar email pengurus Magyasaka (login dibuat manual di dashboard
     -- Supabase → Authentication → Users, Auto Confirm User dicentang).
     -- Menambah/menghapus pengurus = ubah daftar ini lalu jalankan ulang

@@ -516,13 +516,20 @@ export function useGalleryUpload() {
   }
 
   // Hapus object storage dari URL publiknya (best-effort, abaikan jika gagal).
-  async function removeFromStorage(publicUrl: string): Promise<void> {
+  async function removeFromStorage(publicUrl: string, allowedPrefix?: string | string[]): Promise<void> {
     try {
-      const marker = `/${BUCKET}/`
-      const idx = publicUrl.indexOf(marker)
-      if (idx === -1) return
       const clean = publicUrl.split('?')[0]!.split('#')[0]!
-      const path = clean.slice(idx + marker.length)
+      const parsed = new URL(clean)
+      const config = useRuntimeConfig()
+      const supabaseUrl = ((config.public as any).supabase?.url || (client as any).supabaseUrl) as string | undefined
+      if (!supabaseUrl) return
+      if (parsed.origin !== new URL(supabaseUrl).origin) return
+      const prefix = `/storage/v1/object/public/${BUCKET}/`
+      if (!parsed.pathname.startsWith(prefix)) return
+      const path = decodeURIComponent(parsed.pathname.slice(prefix.length))
+      if (!path) return
+      const allowed = allowedPrefix ? (Array.isArray(allowedPrefix) ? allowedPrefix : [allowedPrefix]) : null
+      if (allowed && !allowed.some(p => path.startsWith(p))) return
       const paths = [path]
       // Hapus juga thumbnail 400/800 yang dibuat pipeline; missing = best-effort.
       if (!isVideoUrl(clean)) {

@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS public.project_submissions (
   tanggal_selesai DATE,
   pengaju_nama TEXT NOT NULL CHECK (char_length(pengaju_nama) BETWEEN 2 AND 120),
   -- Kontak tidak diwajibkan dari form; admin memakai kontak WA/email yang sudah ada.
-  pengaju_kontak TEXT,
+  pengaju_kontak TEXT
+    CONSTRAINT project_submissions_pengaju_kontak_length
+    CHECK (pengaju_kontak IS NULL OR char_length(pengaju_kontak) <= 500),
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'diterima', 'ditolak')),
   project_id UUID REFERENCES public.projects(id) ON DELETE SET NULL,
@@ -73,17 +75,8 @@ ALTER TABLE public.project_submissions
 
 ALTER TABLE public.project_submissions ENABLE ROW LEVEL SECURITY;
 
--- Publik hanya boleh mengirim pengajuan baru berstatus pending.
-DROP POLICY IF EXISTS "Public insert pengajuan" ON public.project_submissions;
-CREATE POLICY "Public insert pengajuan"
-  ON public.project_submissions FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (
-    status = 'pending'
-    AND project_id IS NULL
-    AND reviewed_at IS NULL
-    AND catatan_admin IS NULL
-  );
+-- Insert publik lewat server route (service role) yang memvalidasi dan
+-- membatasi laju per IP; tidak ada policy insert langsung untuk anon/authenticated.
 
 -- Daftar dan isi pengajuan hanya untuk pengurus.
 DROP POLICY IF EXISTS "Pengurus read pengajuan" ON public.project_submissions;

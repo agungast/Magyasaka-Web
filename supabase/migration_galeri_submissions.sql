@@ -73,17 +73,8 @@ END $$;
 
 ALTER TABLE public.galeri_submissions ENABLE ROW LEVEL SECURITY;
 
--- Publik hanya boleh mengirim pengajuan baru berstatus pending.
-DROP POLICY IF EXISTS "Public insert pengajuan galeri" ON public.galeri_submissions;
-CREATE POLICY "Public insert pengajuan galeri"
-  ON public.galeri_submissions FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (
-    status = 'pending'
-    AND album_id IS NULL
-    AND reviewed_at IS NULL
-    AND catatan_admin IS NULL
-  );
+-- Insert publik lewat server route (service role) yang memvalidasi dan
+-- membatasi laju per IP; tidak ada policy insert langsung untuk anon/authenticated.
 
 -- Daftar dan isi pengajuan hanya untuk pengurus.
 DROP POLICY IF EXISTS "Pengurus read pengajuan galeri" ON public.galeri_submissions;

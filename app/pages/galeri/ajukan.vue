@@ -131,20 +131,23 @@ async function submit() {
 
   loading.value = true
   try {
-    const { error } = await client.from('galeri_submissions').insert({
-      // nama wajib diisi (NOT NULL): untuk album lama pakai nama album yang dipilih.
-      nama: isExistingAlbum ? targetAlbum!.nama : form.value.nama.trim(),
-      deskripsi: isExistingAlbum ? null : form.value.deskripsi.trim() || null,
-      tanggal_kegiatan: isExistingAlbum ? null : form.value.tanggal_kegiatan || null,
-      existing_album_id: isExistingAlbum ? targetAlbum!.id : null,
-      media_method: form.value.media_method,
-      media_urls: mediaLinks,
-      pengaju_nama: form.value.pengaju_nama.trim()
+    await $fetch('/api/public/galeri-submissions', {
+      method: 'POST',
+      body: {
+        // nama wajib diisi (NOT NULL): untuk album lama pakai nama album yang dipilih.
+        nama: isExistingAlbum ? targetAlbum!.nama : form.value.nama.trim(),
+        deskripsi: isExistingAlbum ? null : form.value.deskripsi.trim() || null,
+        tanggal_kegiatan: isExistingAlbum ? null : form.value.tanggal_kegiatan || null,
+        existing_album_id: isExistingAlbum ? targetAlbum!.id : null,
+        media_method: form.value.media_method,
+        media_urls: mediaLinks,
+        pengaju_nama: form.value.pengaju_nama.trim(),
+        website: form.value.website
+      }
     })
-    if (error) throw error
     submitted.value = true
   } catch (e: any) {
-    errorMsg.value = e?.message || 'Gagal mengirim pengajuan. Coba lagi.'
+    errorMsg.value = e?.data?.statusMessage || e?.data?.message || 'Gagal mengirim pengajuan. Coba lagi.'
   } finally {
     loading.value = false
   }
